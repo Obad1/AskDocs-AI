@@ -66,8 +66,16 @@ function connect() {
     if(packet.type==='ready'){state.retry=0;state.connectedOnce=true;}
     processPacket(event);
   });
-  ws.addEventListener('close',()=>{
+  ws.addEventListener('close',(event)=>{
     if(state.socket!==ws||state.leaving)return;
+    if(event.code===1011){
+      cancelWaitTimer();
+      state.leaving=true;
+      state.pending=[];
+      updatePresence('Chat ended · Safety service unavailable',false);
+      hidden('#restart-session',false);
+      return;
+    }
     state.chatStage='reconnecting';updatePresence('Connection interrupted · Trying to restore…',false);
     state.pending=[];
     cancelWaitTimer();
