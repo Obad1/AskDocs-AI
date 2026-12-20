@@ -133,3 +133,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 #find-stranger:disabled{opacity:1;background:#333950;color:#e0def7;box-shadow:none}
 #find-stranger:disabled~.live-availability{color:#ffe2ad;line-height:1.55}
 @media(max-width:770px){.hero-copy,.join-panel,.how-it-works{min-width:0}.hero-copy h1{font-size:clamp(36px,11.5vw,58px);overflow-wrap:anywhere}}
+
+.pair-shell{align-self:center;position:relative;margin:26px auto;max-width:470px;background:linear-gradient(140deg,#262c51,#171d37);padding:clamp(20px,3vw,40px);border:1px solid #ffffff29;border-radius:34px;box-shadow:0 28px 80px #04082288;scroll-margin-top:25px}
+.pair-kicker,#pair-phase{font-size:11px;font-weight:bold;letter-spacing:.13em}
+.pair-kicker{color:#b7f7db}.pair-shell h2{font-size:clamp(27px,3vw,38px);letter-spacing:-.05em;margin:14px 0}
+.pair-shell p{line-height:1.55;color:#dce0f7;font-size:15px}
+.pair-card{margin:30px 0 12px;background:#d4c7ff;color:#211d42;padding:23px;border-radius:24px;box-shadow:0 -7px #8d80bf,0 -13px #584c86}
+.pair-card h3{font-size:clamp(21px,2vw,28px);line-height:1.18;letter-spacing:-.04em;margin:18px 0}
+.pair-card p{color:#302558}.pair-card button{width:100%;border:none;border-radius:15px;padding:15px;background:#211d42;color:white;margin-top:8px;transition:transform .18s}
+.pair-card button:active{transform:scale(.96)}.pair-card button+button{background:#fff;color:#211d42}
+#pair-reset{color:#e1dafa;padding:12px 2px;background:none;border:none}
+.pair-nav{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#262a47f5;border:1px solid #ffffff35;border-radius:40px;z-index:15;padding:6px;box-shadow:0 10px 32px #07081e80;white-space:nowrap}
+.pair-nav a{padding:13px 16px;font-weight:650;font-size:14px;border-radius:30px}.pair-nav a:first-child,.pair-nav a:hover{background:#b1efd8;color:#132a29}
+#join{scroll-margin-top:22px}.hero-copy h1{font-size:clamp(40px,5.6vw,77px)}
+@media(prefers-reduced-motion:no-preference){#pair-buttons button{animation:advance .25s ease-out}@keyframes advance{from{transform:translateY(8px);opacity:.2}}}
+@media(max-width:770px){.hero:not(.hidden){display:flex;flex-direction:column;align-items:stretch;gap:6px}.mobile-conversation-mark,.review-fab{display:none}.pair-shell{order:-1;margin:0 auto 26px;width:100%}.pair-nav a{padding:12px;font-size:13px}footer{padding-bottom:110px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
