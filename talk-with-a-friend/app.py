@@ -1,8 +1,7 @@
 """Talk with a Friend: 18+ anonymous, randomly paired, text-only strangers.
 
 No email, phone, contact upload, payments, image upload or chat message storage.
-Matching and temporary abuse reports use process memory; Render Free restarts
-clear all state. This is not a substitute for an audited moderation service.
+Sessions use process memory. Production reports require durable storage. This is not a substitute for an audited moderation service.
 """
 from __future__ import annotations
 
@@ -173,12 +172,12 @@ async def _unpair(person: Stranger, *, requeue: bool, reason: str | None = None)
                     logger.warning("beta_safety_report receipt=%s reason=%s", receipt, reason)
     if peer and _connected(peer):
         await _send(peer.socket, {"type": "partner_left"})
-    if reason and _connected(person):
+    if reason:
         receipt_code = receipt if 'receipt' in locals() else None
         durable = False
         if receipt_code and database_ready():
             durable = await asyncio.to_thread(persist_report, receipt_code, reason)
-        elif receipt_code and not os.getenv("RENDER"):
+        elif receipt_code and not (os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL")):
             # Local regression suite uses nonpersistent test-only reports.
             durable = True
         message = ("Report recorded for manual review. This person is blocked for this "
@@ -189,6 +188,20 @@ async def _unpair(person: Stranger, *, requeue: bool, reason: str | None = None)
         await _send(person.socket, {"type": "reported",
                                     "receipt": receipt_code if durable else None,
                                     "message": message})
+        if not durable:
+            # Never silently rematch either participant after a failed report.
+            async with state_lock:
+                for member in (person, peer):
+                    if member:
+                        strangers.pop(member.id, None)
+            for member in (person, peer):
+                if member and member.socket:
+                    await _send(member.socket, {"type": "error", "message": "Safety service unavailable. Chat ended."})
+                    try:
+                        await member.socket.close(code=1011)
+                    except (RuntimeError, OSError):
+                        pass
+            return
     if peer and _connected(peer):
         await _queue_or_match(peer)
     if requeue and _connected(person):
@@ -329,7 +342,7 @@ async def start_session(request: Request):
         raise HTTPException(400, "Adults 18+ must agree to the chat rules")
     if not public_matching_enabled():
         raise HTTPException(503, "Public stranger matching is closed pending safety review")
-    if os.getenv("RENDER") and not await asyncio.to_thread(storage_healthy):
+    if (os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL")) and not await asyncio.to_thread(storage_healthy):
         raise HTTPException(503, "Private report storage unavailable; new matches paused")
     address = _client_key(request)
     now = time.monotonic()
@@ -475,14 +488,14 @@ async def chat(socket: WebSocket):
                 now = time.monotonic()
                 while person.switch_times and now - person.switch_times[0] > 60:
                     person.switch_times.popleft()
-                if len(person.switch_times) >= 8:
+                if typ == 'next' and len(person.switch_times) >= 8:
                     await _send(socket, {"type": "error", "message": "Too many switches. Retry shortly."})
                     continue
                 reason = payload.get("reason") if typ == "report" else None
                 if not person.partner:
                     await _send(socket, {"type": "error", "message": "You need an active match to skip or report."})
                     continue
-                if typ == "report" and reason not in ALLOWED_REPORTS:
+                if typ == "report" and (not isinstance(reason, str) or reason not in ALLOWED_REPORTS):
                     await _send(socket, {"type": "error", "message": "Choose a valid report reason"})
                     continue
                 person.switch_times.append(now)
