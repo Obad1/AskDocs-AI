@@ -502,6 +502,7 @@ function Shell() {
     <div className="ad-work flex h-screen w-screen flex-col overflow-hidden">
       {!ws.zen_mode_enabled && (
         <TopNavigation
+          onHome={() => setEntered(false)}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
         />
@@ -546,54 +547,54 @@ function Shell() {
       )}
 
       {/* ---- Modals ---- */}
-      <Safe name="HardwareBenchmarkModal" overlay>
+      {modals.benchmark && (<Safe name="HardwareBenchmarkModal" overlay>
         <HardwareBenchmarkModal
           open={modals.benchmark}
           onClose={() => close("benchmark")}
         />
-      </Safe>
-      <Safe name="ProductTour" overlay>
+      </Safe>)}
+      {modals.tour && (<Safe name="ProductTour" overlay>
         <ProductTour
           open={modals.tour}
           onClose={() => close("tour")}
           onOpenDemo={() => open("demo")}
         />
-      </Safe>
-      <Safe name="InteractiveDemoModal" overlay>
+      </Safe>)}
+      {modals.demo && (<Safe name="InteractiveDemoModal" overlay>
         <InteractiveDemoModal open={modals.demo} onClose={() => close("demo")} />
-      </Safe>
+      </Safe>)}
 
-      <Safe name="TextCleanerModal" overlay>
+      {modals.textCleaner && (<Safe name="TextCleanerModal" overlay>
         <TextCleanerModal
           open={modals.textCleaner}
           onClose={() => close("textCleaner")}
         />
-      </Safe>
-      <Safe name="SharedWorkspaceModal" overlay>
+      </Safe>)}
+      {modals.share && (<Safe name="SharedWorkspaceModal" overlay>
         <SharedWorkspaceModal
           open={modals.share}
           onClose={() => close("share")}
         />
-      </Safe>
-      <Safe name="SocialCardExporter" overlay>
+      </Safe>)}
+      {modals.social && (<Safe name="SocialCardExporter" overlay>
         <SocialCardExporter
           open={modals.social}
           onClose={() => close("social")}
         />
-      </Safe>
-      <Safe name="EmbedWidgetGenerator" overlay>
+      </Safe>)}
+      {modals.embed && (<Safe name="EmbedWidgetGenerator" overlay>
         <EmbedWidgetGenerator
           open={modals.embed}
           onClose={() => close("embed")}
         />
-      </Safe>
+      </Safe>)}
 
-      <Safe name="SettingsDrawer" overlay>
+      {settingsOpen && (<Safe name="SettingsDrawer" overlay>
         <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      </Safe>
-      <Safe name="SummaryDrawer" overlay>
+      </Safe>)}
+      {summaryOpen && (<Safe name="SummaryDrawer" overlay>
         <SummaryDrawer open={summaryOpen} onClose={() => setSummaryOpen(false)} />
-      </Safe>
+      </Safe>)}
     </div>
   );
 }
