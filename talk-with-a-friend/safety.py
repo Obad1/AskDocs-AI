@@ -48,8 +48,14 @@ def storage_healthy() -> bool:
         return False
     try:
         with connect() as db:
-            db.execute("SELECT 1 FROM talk_friend_reports LIMIT 1").fetchone()
-        return True
+            db.execute("SELECT receipt,reason,status FROM talk_friend_reports LIMIT 1").fetchone()
+            db.execute("SELECT receipt,action FROM talk_friend_moderation_events LIMIT 1").fetchone()
+            rights = db.execute(
+                "SELECT has_table_privilege('talk_friend_reports','INSERT') AND "
+                "has_table_privilege('talk_friend_reports','UPDATE') AND "
+                "has_table_privilege('talk_friend_moderation_events','INSERT') AS ready"
+            ).fetchone()
+            return bool(rights and rights["ready"])
     except (psycopg.Error, OSError) as exc:
         log.error("report_storage_health_failure type=%s", type(exc).__name__)
         return False
@@ -64,7 +70,7 @@ def persist_report(receipt: str, reason: str) -> bool:
     try:
         with connect() as db:
             db.execute(
-                "INSERT INTO talk_friend_reports (receipt,reason) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                "INSERT INTO talk_friend_reports (receipt,reason) VALUES (%s,%s)",
                 (receipt, reason),
             )
             db.execute(
@@ -88,7 +94,7 @@ def authorize(request: Request):
 def install(app):
     @app.get("/api/safety/status")
     def safety_status():
-        return {"matching_open": public_matching_enabled(),
+        return {"matching_open": public_matching_enabled() and storage_healthy(),
                 "reports_persistent_configured": database_ready(),
                 "moderation_access_configured": moderator_configured(),
                 "age_verification": "self_attested_only",
