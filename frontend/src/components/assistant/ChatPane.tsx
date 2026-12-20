@@ -350,10 +350,10 @@ export function ChatPane() {
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
-          <p className="text-sm text-[var(--fg-muted)]">
-            Ask a question, generate a slide deck, or turn text into speech.
-            Everything runs 100% locally.
-          </p>
+          <section className="rounded-2xl bg-[var(--accent-soft)] p-5">
+            <h2 className="mb-2 text-lg font-semibold">{Object.keys(ws.documents).length ? "Ask about your reading" : "Start with a document"}</h2>
+            <p className="text-sm leading-relaxed">{Object.keys(ws.documents).length ? "Use a name, date or key term from your document. Check the source passages before quoting an answer." : "Open the library and choose Add documents. Your reading and questions will appear side by side on larger screens."}</p>
+          </section>
         )}
         {messages.map((m) => (
           <div
