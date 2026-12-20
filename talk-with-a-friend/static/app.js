@@ -84,9 +84,11 @@ function connect() {
   });
   ws.addEventListener('error',()=>updatePresence('Network issue · Checking connection…',false));
 }
+let accepting=false, starting=false;
 async function start(){
+  if(!accepting||starting){notify('Matching is unavailable. Please check availability later.',true);return}
   if(!$('#adult-confirmed').checked||!$('#rules-accepted').checked){notify('Please confirm you are 18+ and accept the chat rules.',true);return}
-  $('#find-stranger').disabled=true;notify('');
+  starting=true;$('#find-stranger').disabled=true;notify('');
   try{
     const response=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adult_confirmed:true,rules_accepted:true})});
     const info=await response.json();if(!response.ok)throw Error(info.detail||'Could not start chat.');
@@ -97,7 +99,7 @@ async function start(){
     hidden('#restart-session',true);
     connect();
   }catch(error){notify(error.message,true)}
-  finally{$('#find-stranger').disabled=false}
+  finally{starting=false;$('#find-stranger').disabled=!accepting}
 }
 function socketSend(data){
   if(!state.socket||state.socket.readyState!==WebSocket.OPEN){notify('Not connected. Try again.',true);return false}
@@ -348,8 +350,10 @@ async function refreshAvailability(){
     const response=await fetch('/api/match/status',{cache:'no-store'});
     if(!response.ok)throw Error('Not available');
     const data=await response.json();
-    const closed=data.availability==='safety_hold';
-    $('#find-stranger').disabled=closed;
+    accepting=data.availability==='best_effort';
+    const closed=!accepting;
+    $('#find-stranger').disabled=closed||starting;
+    $('#find-stranger').textContent=closed?'Matching paused':'Meet a stranger ↗';
     if(!$('#hero').classList.contains('hidden')){
       put('#home-availability',closed
         ? 'Matching is temporarily closed for safety review. Privacy, rules and reporting are being strengthened.'
@@ -365,6 +369,7 @@ async function refreshAvailability(){
         : 'Waiting for a real person to join');
     }
   }catch{
+    accepting=false;$('#find-stranger').disabled=true;$('#find-stranger').textContent='Checking availability…';
     if(!$('#hero').classList.contains('hidden'))put('#home-availability','Availability is temporarily unknown');
   }
 }
