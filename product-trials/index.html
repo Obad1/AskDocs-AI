@@ -1,42 +1,45 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>AVAMALE Studio · Product trials</title>
+<title>Biz Assist | Orders</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;width:min(1100px,92%);background:#f7f6ef;color:#142d2d;font:17px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #ccd4c9}strong{letter-spacing:.12em}nav a,button{font:600 15px system-ui;cursor:pointer;color:#15564b;padding:12px 16px;text-decoration:none;border:1px solid #bfd1c9;border-radius:30px;background:white}nav [aria-current=true],button:first-child{background:#105649;color:white}button:hover,nav a:hover{box-shadow:0 0 0 3px #89c3ac}h1{font:normal clamp(40px,6vw,76px)/1.04 Georgia;letter-spacing:-.045em;margin:16px 0;max-width:870px}h2{font:normal 28px Georgia;margin:0 0 16px}p{max-width:720px}small{display:block;font:600 12px system-ui;text-transform:uppercase;letter-spacing:.13em;color:#246254;margin-top:40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}article{min-width:0;padding:clamp(16px,3vw,34px);border-radius:22px;background:white;border:1px solid #d9ded5}article+article{background:#e1efe5}label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}input:not([type=checkbox]),textarea,select{display:block;font:16px/1.5 system-ui;width:100%;padding:12px;background:#fff;border:1px solid #9caea6;color:inherit;border-radius:10px;margin-bottom:14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#105649;width:18px;height:18px;vertical-align:middle}footer,.hint{color:#435c58;font-size:14px}footer{padding:16px 0 36px;border-top:1px solid #ccd4c9}#result{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#105649}@media(max-width:720px){.grid{grid-template-columns:1fr}nav{gap:5px}nav a{padding:10px;font-size:14px}}
-</style></head>
-<body><header><strong>AVAMALE / Studio</strong><nav><a id="bizLink" href="#biz">Biz Assist</a><a id="askLink" href="https://avamale-askdocs.onrender.com/">AskDocs</a><a href="https://talk-with-a-friend.onrender.com/">Talk with a Friend ↗</a></nav></header>
-<main><section id="biz"><small>Biz Assist &nbsp; / &nbsp; Order support</small>
-<h1>Resolve an order complaint.</h1>
-<p>Turn a WhatsApp complaint into a reply you can edit and a checklist for your shop. Review and copy your reply into WhatsApp yourself. Nothing sends automatically.</p>
-<div class="grid"><article><h2>What went wrong?</h2>
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{background:#eff2fa;color:#162449;max-width:1050px;padding-bottom:95px}
+header{border-color:#d1d8ed}header strong{font-size:23px;letter-spacing:-1px}.logo{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:15px;background:#3049ee;color:white;transform:rotate(-7deg);margin-right:5px}
+small{color:#374dc4}h1{font:bold clamp(36px,5.2vw,64px)/1.04 system-ui;letter-spacing:-.065em;max-width:none}em{font:italic 1.14em Georgia;color:#3049ee}
+nav{background:#162449;padding:6px;border-radius:32px;box-shadow:0 7px 22px #13285722}
+nav a,nav [aria-current=true]{background:none;color:white;border:none}
+nav b{background:#e1fc85;color:#162449;border-radius:1em;padding:2px 8px}
+h2{font:650 21px system-ui;letter-spacing:-.04em}
+article,article+article{background:white;border:1px solid #dbe2f3;box-shadow:0 12px 38px #16244908}
+#review{background:#192856;color:white}#review .hint,#review a{color:#d5ddff}
+#reply{background:#f2f7ff;color:#162449;border:0;padding:20px;border-radius:18px 18px 3px 18px}
+button:first-child{background:#3049ee}button{transition:transform .2s}button:active{transform:scale(.95)}
+button:disabled{opacity:.5;cursor:not-allowed}
+#copy{background:#e1fc85;color:#122049}#followups p{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dae1f2;padding:10px 0;gap:8px;max-width:none}
+#followups button{background:#e5eaff;color:#24368f}
+#tasks label,#followups p,#notice:not(:empty){animation:arrive .25s ease-out}
+input[type=checkbox]{accent-color:#3049ee}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:720px){nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;z-index:4}nav a{padding:12px 16px}header{padding:16px 0}small{margin-top:24px}.grid{gap:12px}article{padding:21px}#followups p{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}</style></head>
+<body><header><strong><span class="logo">B</span> Biz Assist</strong><nav><a href="#biz">New case</a><a href="#cases">Follow-ups <b id="total">0</b></a></nav></header>
+<main><section id="biz"><small>Merchant workspace</small>
+<h1>From complaint to <em>reply.</em></h1>
+<p>Prepare a customer reply, check the order and track your next update.</p>
+<div class="grid"><article><h2>01 &nbsp; Order details</h2>
 <label for="issue">Customer’s concern</label><select id="issue"><option value="missing">Missing item</option><option value="wrong">Wrong item</option><option value="late">Late delivery</option></select>
 <label for="item">Item or order description</label><input id="item" maxlength="90" placeholder="e.g. second pack of rice">
 <label for="time">When can you follow up?</label><input id="time" maxlength="45" placeholder="e.g. 4 pm today">
 <p class="hint">Changing the details clears the checks. Generate a new draft to replace your edits.</p>
 <div class="row"><button id="draft">Prepare reply →</button></div><div id="tasks"></div></article>
-<article><h2>Review before sending</h2><label for="reply">Editable reply</label><textarea id="reply" rows="7"></textarea><div class="row"><button id="copy">Copy reply</button></div><p role="status" id="notice"></p><p class="hint">Confirm the order and your shop policy before offering a refund or replacement. Only the reply is copied.</p></article></div><article style="margin-bottom:24px;overflow-wrap:anywhere"><h2>Open follow-ups</h2><p class="hint">Save only the order code, issue and follow-up time on this device. Reusing a code updates it. No notifications are sent.</p><label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24"><div class="row"><button id="saveCase">Save follow-up</button></div><p role="status" id="caseMsg"></p><div id="followups"></div></article></section>
-<section id="ask" hidden><small>AskDocs &nbsp; / &nbsp; Source finder</small><h1>Where did the lecturer say that?</h1><p>Find the exact line in your notes before quoting it. This trial searches pasted text for keywords. It never invents an answer.</p>
-<div class="grid"><article><h2>Course notes</h2><label for="notes">Sample handout · replace with plain text</label><textarea id="notes" rows="6" maxlength="30000">Database systems · Practice handout
-A primary key uniquely identifies each row.
-A foreign key references a key in another table.
-The submission deadline is Friday at noon.</textarea>
-<label for="query">Question or keywords</label><input id="query" maxlength="180" value="When is the submission deadline?">
-<div class="row"><button id="find">Find evidence →</button><button id="miss">Try a missing fact</button><button id="clear">Clear</button></div></article>
-<article><h2>Source lines</h2><div id="result" role="status"></div><p class="hint">Check the wording in the original before citing. Line numbers count breaks in the text above.</p></article></div></section></main>
-<footer>Built in Lagos by Avamale Moses · Keep customer details out of drafts. Saved follow-ups stay in this browser until cleared.</footer>
+<article id="review"><h2>02 &nbsp; Your reply</h2><label for="reply">Editable reply</label><textarea id="reply" rows="7"></textarea><div class="row"><button id="copy">Copy reply</button><a href="#cases">Track order ↓</a></div><p role="status" id="notice"></p><p class="hint">Confirm the order and your shop policy before offering a refund or replacement. Only the reply is copied.</p></article></div><article id="cases" style="margin-bottom:24px;overflow-wrap:anywhere"><h2>03 &nbsp; Follow-ups</h2><p class="hint">Save only the order code, issue and follow-up time on this device. Reusing a code updates it. No notifications are sent.</p><label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24"><div class="row"><button id="saveCase">Save follow-up</button></div><p role="status" id="caseMsg"></p><div id="followups"></div></article></section>
+</main>
+<footer>Built in Lagos by Avamale Moses · Copy and paste manually into WhatsApp. Keep customer details out of drafts. Saved follow-ups stay in this browser until cleared.</footer>
 <script>
 const byId = id => document.getElementById(id);
-function route(){
-  const ask = location.hash === '#ask';
-  byId('ask').hidden = !ask;
-  byId('biz').hidden = ask;
-  byId('askLink').setAttribute('aria-current', String(ask));
-  byId('bizLink').setAttribute('aria-current', String(!ask));
-  document.title = (ask ? 'AskDocs' : 'Biz Assist') + ' · AVAMALE Studio';
-}
-window.addEventListener('hashchange',route);
-route();
+
 const cases = {
   missing:['was missing','the packing list and dispatch record','Compare the packed quantity with the receipt'],
   wrong:['was different from what you ordered','the order details and item picked','Check the item, size and colour against the order'],
@@ -46,6 +49,9 @@ const notice = byId('notice'), reply = byId('reply');
 function resetDraft(){
   byId('tasks').replaceChildren();
   byId('copy').disabled = true;
+  byId('saveCase').disabled=true;
+  byId('caseMsg').textContent='';
+  reply.placeholder='Your draft will appear here.';
   notice.textContent = 'Details changed. Prepare a fresh reply.';
 }
 for(const id of ['issue','item','time']) byId(id).oninput = resetDraft;
@@ -63,12 +69,21 @@ function prepare(){
   }
   notice.textContent = 'Draft ready. Check the details and timing.';
   byId('copy').disabled = false;
+  byId('saveCase').disabled=false;
 }
-byId('draft').onclick = prepare;
+byId('draft').onclick = () => {
+  prepare();
+  if(!byId('copy').disabled){
+    byId('review').scrollIntoView({block:'center'});
+    reply.focus({preventScroll:true});
+  } else {
+    (!byId('item').value.trim()?byId('item'):byId('time')).focus();
+  }
+};
 reply.oninput = () => {notice.textContent = 'Edited locally.'};
 byId('copy').onclick = async () => {
   if(!reply.value.trim()){notice.textContent='Write a reply first.';return}
-  try{await navigator.clipboard.writeText(reply.value);notice.textContent='Copied. Nothing was sent.'}
+  try{await navigator.clipboard.writeText(reply.value);notice.textContent='✓ Copied. Paste into WhatsApp when ready.'}
   catch{reply.select();notice.textContent='Select Copy on your device.'}
 };
 resetDraft();
@@ -83,6 +98,7 @@ function readCases(){
 function displayCases(){
   try{
     const records=readCases();
+    byId('total').textContent=String(records.length);
     list.replaceChildren();
     if(!records.length)list.textContent='No open follow-ups.';
     for(const entry of records){
@@ -106,28 +122,9 @@ byId('saveCase').onclick=()=>{
     const records=readCases().filter(x=>x.id!==id);
     records.unshift({id,issue:byId('issue').selectedOptions[0].textContent,time:byId('time').value.trim()});
     localStorage.setItem(storageKey,JSON.stringify(records));
-    byId('caseMsg').textContent='Saved on this device.';
+    byId('caseMsg').textContent='✓ Saved on this device.';
     displayCases();
   }catch{byId('caseMsg').textContent='Could not save on this device.'}
 };
 displayCases();
-const notes=byId('notes'), query=byId('query'), result=byId('result');
-const skip = new Set('a an the of for to when where why what is are was does do did how in on at my i can will'.split(' '));
-function words(text){return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!skip.has(w))}
-function findEvidence(){
-  const terms = [...new Set(words(query.value))];
-  if(!terms.length){result.textContent='Enter a specific keyword.';return}
-  const lines = notes.value.split('\n'), found=[];
-  for(let i=0;i<lines.length && found.length<5;i++){
-    const tokens = new Set(words(lines[i]));
-    if(terms.every(t=>tokens.has(t))) found.push('Line '+(i+1)+'\n'+lines[i]);
-  }
-  result.textContent=found.join('\n\n') || 'No matching line found. Try fewer keywords or check another source.';
-}
-byId('find').onclick=findEvidence;
-byId('miss').onclick=()=>{query.value='What is the exam venue?';findEvidence()};
-byId('clear').onclick=()=>{notes.value=query.value=result.textContent='';notes.focus()};
-notes.oninput=query.oninput=()=>{result.textContent='Run the search again to refresh the evidence.'};
-query.onkeydown=e=>{if(e.key==='Enter')findEvidence()};
-findEvidence();
 </script></body></html>
