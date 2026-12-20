@@ -18,27 +18,57 @@
 <main>
 <section class="hero" aria-labelledby="hero-title">
 <div><span class="status"><span class="dot"></span> Early-stage product · Pilot in preparation</span>
-<p class="kicker">Connection, not another feed.</p>
+<p class="kicker">10–15 minutes · Adults 18+</p>
 <h1 id="hero-title">A little hello.<br><em>A real connection.</em></h1>
-<p class="lead">Talk with a Friend is designed to help adults find someone to talk to, share a moment and build meaningful connections through short conversations and playful prompts.</p>
-<div class="actions"><a href="#preview" class="button">Explore the experience &nbsp;↗</a><a href="#pilot" class="button secondary">See our pilot plan</a></div>
+<p class="lead">New on campus? Start a short text conversation with another adult. Pick a prompt together, share an answer and leave whenever you like.</p>
+<div class="actions"><a href="#preview" class="button">Try a conversation starter &nbsp;↗</a><a href="#pilot" class="button secondary">See our pilot plan</a></div>
 <p class="note">18+ concept preview. Live matching and bookings are not offered on this site.</p></div>
 <div id="preview" class="demo" aria-label="Illustrative product experience"><p class="demo-top">Interactive concept preview</p>
 <div class="phone"><div class="chat-head"><div class="person"><div class="avatar" aria-hidden="true">✳</div><div><strong>A friendly conversation</strong><div class="small">Illustrative text exchange</div></div></div><span class="pill">Demo only</span></div>
 <div class="messages" id="messages" aria-live="polite"><div class="bubble">Hey! What's one small thing that made you smile today?</div><div class="bubble mine">A good song on my way to class.</div><div class="bubble">That sounds lovely. What song was it?</div></div>
-<div class="prompt"><p>Try a different conversation starter. No messages are sent.</p><button id="next" type="button">Next sample conversation <span aria-hidden="true">↗</span></button></div></div>
+<div class="prompt"><p><a href="#game">Play a pick-and-reveal round ↗</a></p><button id="next" type="button">Next sample conversation <span aria-hidden="true">↗</span></button></div></div>
 <p class="caption">Scripted examples illustrate the proposed experience. No real people, AI chat, data collection or matchmaking is involved.</p>
 </div></section>
 <div class="band"><span><strong>Human-first</strong> · Real conversations are the goal</span><span><strong>Low pressure</strong> · Short, optional activities</span><span><strong>Privacy-conscious</strong> · No information submitted here</span></div>
 <section id="how" class="section"><span class="kicker">The experience</span><h2>From wanting to talk to having something to say.</h2><p class="intro">Starting a conversation can be difficult. The proposed experience helps people take that first step without the pressure of public profiles, follower counts or dating expectations.</p>
-<div class="cards"><article class="tile"><span class="num">01 / ARRIVE</span><h3>Choose your moment.</h3><p>Tell the platform whether you want a friendly chat, a shared interest or a short break from your day.</p></article><article class="tile"><span class="num">02 / CONNECT</span><h3>Meet someone available.</h3><p>Join an adult conversation session when matching is open and another participant is available. Leave freely if you change your mind.</p></article><article class="tile"><span class="num">03 / DISCOVER</span><h3>Make the conversation yours.</h3><p>Optional icebreakers and planned question games give participants a way to find common ground naturally.</p></article></div></section>
-<section class="section"><span class="kicker">Why we're building it</span><h2>Designed for connection, not time spent online.</h2><p class="intro">Our initial focus is young adults and university students in Nigeria. We want to explore whether short, intentional interactions can make social connection easier to initiate and more meaningful.</p><div class="cards"><article class="tile"><span class="num">PRODUCT STAGE</span><h3>Early prototype</h3><p>Local testing has demonstrated text matching, messaging and reporting with simulated participants. Live public matching has not been validated.</p></article><article class="tile"><span class="num">BUSINESS MODEL</span><h3>Free at the core</h3><p>We aim to keep essential conversations free and explore optional premium experiences and institutional partnerships after validation.</p></article><article class="tile"><span class="num">SUCCESS METRIC</span><h3>Better interactions</h3><p>We plan to measure conversation quality, repeat participation, safety outcomes and voluntary feedback instead of maximizing screen time.</p></article></div></section>
-<section id="pilot" class="section"><div class="pilot"><div><span class="kicker">A responsible next step</span><h2>A small pilot before a wider launch.</h2><p>We are preparing a free, supervised text-based pilot for 12–20 consenting adults. We will validate the experience and safety processes before inviting participants or expanding to voice, video and additional activities.</p><p>Talk with a Friend is not therapy, dating, emergency support or a clinical treatment.</p></div><div class="pilot-items"><div class="pilot-item"><span class="tick">✓</span><span><strong>Adult participation only</strong>Invite-only access and clearly defined staffed sessions.</span></div><div class="pilot-item"><span class="tick">✓</span><span><strong>Safety before scale</strong>Persistent blocking, reporting and moderator review must pass release checks.</span></div><div class="pilot-item"><span class="tick">✓</span><span><strong>Evidence before growth</strong>Collect voluntary feedback and assess whether the experience is worth expanding.</span></div></div></div></section>
+<div class="cards"><article class="tile"><span class="num">01 / ARRIVE</span><h3>Choose your moment.</h3><p>In the pilot, choose a topic to break the ice. The prototype pairs available people at random.</p></article><article class="tile"><span class="num">02 / CONNECT</span><h3>Meet someone available.</h3><p>Join an adult conversation session when matching is open and another participant is available. Leave freely if you change your mind.</p></article><article class="tile"><span class="num">03 / DISCOVER</span><h3>Make the conversation yours.</h3><p>Optional icebreakers and planned question games give participants a way to find common ground naturally.</p></article></div></section>
+<section class="section"><span class="kicker">Why we're building it</span><h2>Designed for connection, not time spent online.</h2><p class="intro">A WhatsApp class group gives you a room full of people. Here you would meet one person for a short, guided chat. We’ll start with Nigerian students aged 18–24. Next we want to test the same format with NYSC members settling into a new town and remote workers meeting colleagues.</p><div class="cards"><article class="tile"><span class="num">PRODUCT STAGE</span><h3>Early prototype</h3><p>Local testing has demonstrated text matching, messaging and reporting with simulated participants. Live public matching has not been validated.</p></article><article class="tile"><span class="num">BUSINESS MODEL</span><h3>Free at the core</h3><p>We aim to keep essential conversations free and explore optional premium experiences and institutional partnerships after validation.</p></article><article class="tile"><span class="num">SUCCESS METRIC</span><h3>Would you chat again?</h3><p>After each pilot chat, we’ll ask both people privately if they’d talk again. We’ll track mutual yeses per completed chat, unanswered surveys and time to review reports.</p></article></div></section>
+<section class="section" id="game"><span class="kicker">Try a round · Scripted partner</span><h2>Pick first. Reveal together.</h2><p class="intro" id="question"></p><div class="actions" id="choices"></div><p class="intro" aria-live="polite" id="outcome"></p><button type="button" class="button secondary" id="again" style="display:none">Next round ↗</button></section>
+<section id="pilot" class="section"><div class="pilot"><div><span class="kicker">A responsible next step</span><h2>A small pilot before a wider launch.</h2><p>We are preparing a free, supervised text-based pilot for 12–20 consenting adults. We will validate the experience and safety processes before inviting participants or expanding to voice, video and additional activities.</p><p>Talk with a Friend is not therapy, dating, emergency support or a clinical treatment.</p></div><div class="pilot-items"><div class="pilot-item"><span class="tick">✓</span><span><strong>Adult participation only</strong>We plan to check adult eligibility by invitation, pair people during staffed sessions and keep reported pairs apart.</span></div><div class="pilot-item"><span class="tick">✓</span><span><strong>Safety before scale</strong>Persistent blocking, reporting and moderator review must pass release checks.</span></div><div class="pilot-item"><span class="tick">✓</span><span><strong>Evidence before growth</strong>Collect voluntary feedback and assess whether the experience is worth expanding.</span></div></div></div></section>
 </main>
 <footer class="footer"><span><strong>Talk with a Friend</strong> · An AVAMALE Studio product</span><span>Concept website · No accounts, live chats, payments or personal data collected.</span></footer>
 </div>
 <script>
 (function(){const examples=[["Hey! What's one small thing that made you smile today?","A good song on my way to class.","That sounds lovely. What song was it?"],["If you had a free afternoon, what would you do?","Find a quiet spot and read.","I'd probably pick a good book too. What kind do you like?"],["What's a skill you've always wanted to learn?","Playing the piano.","That's a great one. What got you interested?"],["What would your ideal weekend look like?","A walk, good food and time with friends.","That sounds like a good reset."]];let i=0;const box=document.getElementById("messages");document.getElementById("next").addEventListener("click",function(){i=(i+1)%examples.length;const fragment=document.createDocumentFragment();examples[i].forEach(function(message,j){const el=document.createElement("div");el.className="bubble"+(j===1?" mine":"");el.textContent=message;fragment.appendChild(el)});box.replaceChildren(fragment)});})();
 </script>
-</body>
+<script>
+const rounds = [
+  ["You have a free hour after class. Where do you go?", "A food spot", "A quiet garden", 1, "What’s your favourite thing to order there?"],
+  ["First weekend in a new city. What sounds fun?", "Live music", "A market walk", 2, "What would you take home from the market?"],
+  ["What makes a break between calls better?", "A walk", "A playlist", 2, "Which song would you play first?"]
+];
+let round = 0;
+const choices = document.getElementById('choices'), outcome = document.getElementById('outcome'), again = document.getElementById('again');
+function showRound(){
+  const row = rounds[round];
+  document.getElementById('question').textContent = row[0];
+  choices.replaceChildren();
+  outcome.textContent = '';
+  again.style.display = 'none';
+  for (const i of [1,2]){
+    const button = document.createElement('button');
+    button.className = 'button secondary';
+    button.textContent = row[i];
+    button.onclick = () => {
+      choices.replaceChildren();
+      outcome.textContent = 'You chose “' + row[i] + '”. Your scripted partner chose “' + row[row[3]] + '”. Try asking “' + row[4] + '”';
+      again.style.display = 'inline-flex';
+      again.focus();
+    };
+    choices.append(button);
+  }
+}
+again.onclick = () => { round = (round+1)%rounds.length; showRound(); choices.firstChild.focus(); };
+showRound();
+</script></body>
 </html>
