@@ -152,9 +152,12 @@ const api = {
 
     report("Embedding", 0);
     const texts = chunks.map((c) => c.text);
-    const vectors: number[][] =
+    let vectors: number[][] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      vectors =
       texts.length > 0
-        ? await embeddingApi.embed(
+        ? await Promise.race([embeddingApi.embed(
             texts,
             modelId,
             Comlink.proxy((p: EmbedProgress) => {
@@ -168,8 +171,15 @@ const api = {
                 report("Embedding", 0.5, `Downloading embedding model${file}${pct}`);
               }
             }),
-          )
+          ), new Promise<number[][]>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Embedding timeout')), 30000);
+          })])
         : [];
+    } catch {
+      report('Indexing', 0, 'Embedding unavailable. Indexing source text for document chat.');
+    } finally {
+      clearTimeout(timer);
+    }
 
     report("Indexing", 0);
     const enc = new TextEncoder();
@@ -191,7 +201,7 @@ const api = {
     chunks.forEach((c, i) => {
       const cid = `${docId}::chunk-${i}`;
       chunkRows.push({ id: cid, docId, text: c.text, page: c.page });
-      embeddingRows.push({ chunkId: cid, docId, vector: vectors[i] ?? [] });
+      if (vectors[i]?.length) embeddingRows.push({ chunkId: cid, docId, vector: vectors[i] });
     });
 
     await putDocument(docRow, chunkRows, embeddingRows, flashcardRows);
