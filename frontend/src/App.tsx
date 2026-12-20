@@ -261,7 +261,7 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
     }
   }
   return <div className="ad-start" onDragOver={e=>{e.preventDefault();setOver(true)}}
-    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false)}}
+    onDragLeave={e=>{if(!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(false)}}
     onDrop={e=>{e.preventDefault();setOver(false);void read(e.dataTransfer.files[0])}}>
     <div className="ad-wrap">
       <header>
@@ -273,9 +273,9 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
       </header>
       <main>
         <section className="ad-intro">
-          <div className="ad-label">AVAMALE STUDIO &nbsp; / &nbsp; STUDY TOOLS</div>
-          <h1>Ask a question.<br/><em>Find the page.</em></h1>
-          <p>Bring your lecture notes, slides or textbook. AskDocs helps you find relevant passages and check them against the original.</p>
+          <div className="ad-label">YOUR PRIVATE STUDY SPACE</div>
+          <h1>Your notes,<br/><em>in conversation.</em></h1>
+          <p>Open a document, ask a question and jump straight to the passage that supports the answer.</p>
           <input hidden ref={input} type="file" accept=".pdf,.docx,.pptx,.epub,.txt,.md" onChange={e=>{void read(e.target.files?.[0]);e.target.value=""}}/>
           <div className="ad-actions">
             <button disabled={busy} className="ad-add" onClick={()=>input.current?.click()}>
@@ -306,6 +306,15 @@ function Shell() {
 
   const [leftTab, setLeftTab] = useState<LeftTab>("document");
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const [asking, setAsking] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const touch = React.useRef<[number,number] | null>(null);
+  const changePane = (tab: LeftTab | "ask") => {
+    setToolsOpen(false);
+    setSidebarOpen(false);
+    setAsking(tab === "ask");
+    if (tab !== "ask") setLeftTab(tab);
+  };
   const [entered, setEntered] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -326,6 +335,7 @@ function Shell() {
 
   // Opening a document from the sidebar/Matrix/Graph jumps to Document tab.
   const openDocument = (id: string) => {
+    setAsking(false);
     setActiveDocId(id);
     setLeftTab("document");
     if (window.innerWidth < 1024) setSidebarOpen(false);
@@ -340,6 +350,8 @@ function Shell() {
   // PDFViewer listens for the transient focusRequest to scroll to the page.
   useEffect(() => {
     if (focusRequest) {
+      setAsking(false);
+      setToolsOpen(false);
       setActiveDocId(focusRequest.docId);
       setLeftTab("document");
     }
@@ -499,7 +511,7 @@ function Shell() {
   );
 
   return (
-    <div className="ad-work flex h-screen w-screen flex-col overflow-hidden">
+    <div data-panel={asking ? "ask" : "read"} className="ad-work flex h-screen w-screen flex-col overflow-hidden">
       {!ws.zen_mode_enabled && (
         <TopNavigation
           onHome={() => setEntered(false)}
@@ -522,7 +534,22 @@ function Shell() {
           />
         )}
 
-        <main className="min-h-0 min-w-0 flex-1">
+        <main className="min-h-0 min-w-0 flex-1"
+          onTouchStart={e=>{
+            touch.current=null;
+            if(window.innerWidth>820 || e.touches.length!==1 || ws.zen_mode_enabled ||
+               (e.target as Element).closest("input,button,textarea,select,nav,canvas,[data-tour=audio]")) return;
+            const t=e.touches[0];
+            touch.current=[t.clientX,t.clientY];
+          }}
+          onTouchEnd={e=>{
+            const start=touch.current;
+            touch.current=null;
+            if(!start || window.getSelection()?.toString()) return;
+            const t=e.changedTouches[0], dx=t.clientX-start[0];
+            if(Math.abs(dx)<80 || Math.abs(dx)<2*Math.abs(t.clientY-start[1])) return;
+            changePane(dx<0?"ask":"document");
+          }}>
           {ws.zen_mode_enabled ? (
             <div className="h-full">
               {leftTab === "document" ? (
@@ -537,6 +564,32 @@ function Shell() {
             <WorkspaceSplitter left={leftPane} right={rightPane} initial={58} />
           )}
         </main>
+        {!ws.zen_mode_enabled && !sidebarOpen && !modals.tour && <>
+          {toolsOpen && <div className="ad-tools">
+            <button className="ad-shade" aria-label="Dismiss study tools" onClick={()=>setToolsOpen(false)}/>
+            <section aria-label="Study tools">
+              <h2>Study tools</h2>
+              {LEFT_TABS.slice(1).map(t=><button key={t.id} onClick={()=>changePane(t.id)}>{t.label} ↗</button>)}
+            </section>
+          </div>}
+          <nav className="ad-dock" aria-label="Mobile workspace">
+            {[
+              ["Library","M4 4h4v16H4zM11 4v16M15 5l5 14"],
+              ["Read","M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"],
+              ["Ask","M5 4h14q2 0 2 2v9q0 2-2 2h-8l-6 4v-4q-2 0-2-2V6q0-2 2-2M7 9h10M7 13h6"],
+              ["Tools","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"]
+            ].map(([label,path],i)=><button key={label}
+              aria-pressed={i===1?!asking&&leftTab==="document"&&!toolsOpen:i===2?asking&&!toolsOpen:i===3&&(toolsOpen||(!asking&&leftTab!=="document"))}
+              onClick={()=>{
+                if(i===0){setToolsOpen(false);setSidebarOpen(true)}
+                else if(i===3)setToolsOpen(v=>!v);
+                else changePane(i===2?"ask":"document");
+              }}>
+              <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={toolsOpen&&i===3?"M5 5l14 14M5 19L19 5":path}/></svg>
+              {label}
+            </button>)}
+          </nav>
+        </>}
       </div>
 
       {ws.zen_mode_enabled && (
