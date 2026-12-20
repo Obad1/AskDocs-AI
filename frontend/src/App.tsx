@@ -231,11 +231,82 @@ const LEFT_TABS: { id: LeftTab; label: string }[] = [
 // ---------------------------------------------------------------------------
 // Main shell
 // ---------------------------------------------------------------------------
+import lagosPhoto from "./lagosPhoto";
+import { useIngest } from "./lib/parsing/ingestClient";
+
+function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
+  const ingest = useIngest();
+  const input = React.useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
+  const [over, setOver] = useState(false);
+  async function read(file?: File) {
+    if (!file || busy) return;
+    if (!/\.(pdf|docx|pptx|epub|txt|md)$/i.test(file.name)) {
+      setError("Choose a PDF, Word document, PowerPoint, EPUB, TXT or Markdown file.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setProgress("Opening " + file.name);
+    try {
+      await ingest(file, p => setProgress(p.message || p.stage));
+      enter();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read this file. Try a different document.");
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+  return <div className="ad-start" onDragOver={e=>{e.preventDefault();setOver(true)}}
+    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false)}}
+    onDrop={e=>{e.preventDefault();setOver(false);void read(e.dataTransfer.files[0])}}>
+    <div className="ad-wrap">
+      <header>
+        <div className="ad-logo"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#134f43"/>
+          <path d="M9 11q7-1 11 3 4-4 11-3v17q-6-1-11 3-5-4-11-3Z" fill="#eeffcb"/>
+          <path d="M20 14v17" stroke="#134f43" strokeWidth="2"/></svg>AskDocs</div>
+        <button disabled={busy} onClick={enter}>Open workspace <span aria-hidden="true">↗</span></button>
+      </header>
+      <main>
+        <section className="ad-intro">
+          <div className="ad-label">AVAMALE STUDIO &nbsp; / &nbsp; STUDY TOOLS</div>
+          <h1>Ask a question.<br/><em>Find the page.</em></h1>
+          <p>Bring your lecture notes, slides or textbook. AskDocs helps you find relevant passages and check them against the original.</p>
+          <input hidden ref={input} type="file" accept=".pdf,.docx,.pptx,.epub,.txt,.md" onChange={e=>{void read(e.target.files?.[0]);e.target.value=""}}/>
+          <div className="ad-actions">
+            <button disabled={busy} className="ad-add" onClick={()=>input.current?.click()}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></svg>
+              {busy?"Reading…":over?"Drop your file":"Add a document"}
+            </button>
+            <button disabled={busy} onClick={tour}>Take a tour →</button>
+          </div>
+          <div role="status" className="ad-formats">{progress || "PDF · DOCX · PPTX · EPUB · TXT · MD"}</div>
+          {error && <div role="alert">{error}</div>}
+        </section>
+        <figure>
+          <img src={lagosPhoto} alt="Two people reviewing a computer screen together in Lagos"/>
+          <figcaption>Lagos, Nigeria &nbsp; / &nbsp; Photo by Desola Lanre-Ologun</figcaption>
+        </figure>
+      </main>
+      <section className="ad-guide" aria-label="Using AskDocs">
+        <article><small>01</small><div><h2>Read on your device</h2><p>Your library is saved in this browser. No account needed.</p></div></article>
+        <article><small>02</small><div><h2>Check the source</h2><p>Open the passages behind an answer and read them in context.</p></div></article>
+        <article><small>03</small><div><h2>Practise what you read</h2><p>Switch to Quiz or Cards to test what you remember.</p></div></article>
+      </section>
+    </div>
+  </div>;
+}
+
 function Shell() {
   const { ws, setZenMode, activeDocId, setActiveDocId, focusRequest } = useWorkspace();
 
   const [leftTab, setLeftTab] = useState<LeftTab>("document");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const [entered, setEntered] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [modals, setModals] = useState({
@@ -329,32 +400,15 @@ function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [ws.zen_mode_enabled, setZenMode]);
 
-  // Zero-setup onboarding: show a short tour on the first visit only (no login
-  // required), never the demo repeatedly. Persisted so it can't nag again.
-  useEffect(() => {
-    let onboarded = false;
-    try {
-      onboarded = localStorage.getItem("askdocs.onboarded") === "1";
-    } catch {
-      /* ignore */
-    }
-    if (!onboarded) {
-      open("tour");
-      try {
-        localStorage.setItem("askdocs.onboarded", "1");
-      } catch {
-        /* ignore */
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Tour steps spotlight the sidebar (+ Add) and the audio strip — open the
   // sidebar first so the spotlight can find its anchors.
   useEffect(() => {
     if (modals.tour) setSidebarOpen(true);
   }, [modals.tour]);
 
+  if (!entered && !Object.keys(ws.documents).length && !modals.tour && !ws.zen_mode_enabled) {
+    return <Welcome enter={() => setEntered(true)} tour={() => {setEntered(true);open("tour")}} />;
+  }
   const leftPane = (
     <div className="flex h-full flex-col bg-[var(--bg)]">
       <nav
@@ -445,7 +499,7 @@ function Shell() {
   );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden">
+    <div className="ad-work flex h-screen w-screen flex-col overflow-hidden">
       {!ws.zen_mode_enabled && (
         <TopNavigation
           sidebarOpen={sidebarOpen}
@@ -479,7 +533,7 @@ function Shell() {
               )}
             </div>
           ) : (
-            <WorkspaceSplitter left={leftPane} right={rightPane} initial={65} />
+            <WorkspaceSplitter left={leftPane} right={rightPane} initial={58} />
           )}
         </main>
       </div>
