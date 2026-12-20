@@ -57,9 +57,10 @@ export function chunkText(
 
   // 2) Greedily assemble chunks, splitting long units recursively.
   const chunks: Chunk[] = [];
-  let prevTail: string[] = [];
+
 
   for (const block of blocks) {
+    let prevTail: string[] = [];
     const units: string[] = [];
     const paragraphs = block.text
       .split(/\n{2,}/)
@@ -93,7 +94,7 @@ export function chunkText(
           text: prevTail.concat(acc).join(" ").replace(/\s{2,}/g, " ").trim(),
           page: block.page,
         });
-        prevTail = acc.slice(-overlap);
+        prevTail = overlap > 0 ? splitWords(acc.join(" ")).slice(-overlap) : [];
         acc = [];
         accTokens = 0;
       }
@@ -105,7 +106,7 @@ export function chunkText(
         text: prevTail.concat(acc).join(" ").replace(/\s{2,}/g, " ").trim(),
         page: block.page,
       });
-      prevTail = acc.slice(-overlap);
+
     }
   }
 
