@@ -56,13 +56,19 @@ function assembleContext(chunks: RetrievedChunk[]): string {
 // actual coverage of distinct question terms, including newly imported files.
 export function sourceMatches(query: string, rows: NonNullable<AnswerOpts["workspaceChunks"]>) {
   const stop = new Set("a an the of in for is are how what when why where which who does do did to and on by at i can my was were".split(" "));
-  const tokens = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const tokens = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(t => !stop.has(t))
+    .map(t => t === "percentage" ? "percent" : t.length > 4 ? t.replace(/(?<!s)s$/, "") : t);
   const terms = [...new Set(tokens(query).filter(t => !stop.has(t)))];
   if (!terms.length) return [];
   return rows.map(c => {
-    const words = new Set(tokens(c.text));
-    return { chunkId: c.id, docId: c.docId, page: c.page, text: c.text,
-      score: terms.filter(t => words.has(t)).length / terms.length };
+    let text = "", score = 0;
+    for (const sentence of c.text.split(/(?<=[.!?])\s+/u)) {
+      const words = new Set(tokens(sentence));
+      const hit = terms.filter(t => words.has(t)).length / terms.length;
+      if (hit > score) { score = hit; text = sentence; }
+    }
+    return { chunkId: c.id, docId: c.docId, page: c.page, text, score };
   }).filter(c => c.score > 0).sort((a,b) => b.score - a.score).slice(0,5);
 }
 
@@ -87,8 +93,9 @@ export async function answerQuery(
     };
   }
 
+  const quote = () => chunks[0].text + (chunks[0].page ? " (Page " + chunks[0].page + ")" : "");
   if (local && !opts.modelId) {
-    return { text: "Relevant source passage\n" + chunks[0].text,
+    return { text: quote(),
       result: { retrieved_chunks: chunks.map(c => c.chunkId), confidence: level as CONFIDENCE_LEVEL, score, chunks } };
   }
   const context = assembleContext(chunks);
@@ -130,7 +137,7 @@ export async function answerQuery(
 
   } catch (error) {
     if (!local) throw error;
-    text = "Local model unavailable. Relevant source passage\n" + chunks[0].text;
+    text = quote() + "\n\nQuoted from your document. Local AI is unavailable.";
   }
   const result: QueryResult = {
     retrieved_chunks: chunks.map((c) => c.chunkId),
