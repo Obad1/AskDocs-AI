@@ -23,3 +23,24 @@ chunks = [];
 await ctx.answerQuery('hello',{mode:'General'});
 assert.equal(calls,2);
 console.log('Strict evidence checks passed');
+
+const workspaceChunks = [{id:'x',docId:'course',text:'The deadline is Tuesday.',page:3}];
+const options={workspaceChunks,mode:'StrictDocumentOnly',threshold:0.5};
+const hit=await ctx.answerQuery('When is the deadline?',options);
+assert.equal(hit.result.chunks[0].page,3);
+assert.match(hit.text,/Tuesday/);
+assert.equal((await ctx.answerQuery('Who is the lecturer?',options)).result.chunks.length,0);
+console.log('Workspace tests passed');
+const worker = stripTypeScriptTypes(readFileSync(new URL('../frontend/src/workers/indexing.worker.ts',import.meta.url),'utf8'));
+const offline = {
+  TextEncoder,setTimeout,clearTimeout,
+  embeddingApi:{embed:async()=>{throw Error('offline')}},
+  cleanText:clean=>({clean}),chunkText:text=>[{text}],sha256Hex:async()=>'hash',
+  putDocument:async(...args)=>offline.out=args,
+  Comlink:{proxy:f=>f,expose:api=>offline.api=api}
+};
+vm.runInNewContext(worker.slice(worker.indexOf('const TEXT_DENSITY_FLOOR')),offline);
+await offline.api.ingest({file:new File(['Deadline Tuesday'],'test.txt'),format:'TXT',docId:'1'});
+assert.equal(offline.out[1][0].text,'Deadline Tuesday');
+assert.equal(offline.out[2].length,0);
+console.log('Offline ingestion passed');
