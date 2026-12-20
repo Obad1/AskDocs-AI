@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AVAMALE Studio · Product trials</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(1100px,92%);background:#f7f6ef;color:#142d2d;font:17px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #ccd4c9}strong{letter-spacing:.12em}nav a,button{font:600 15px system-ui;cursor:pointer;color:#15564b;padding:12px 16px;text-decoration:none;border:1px solid #bfd1c9;border-radius:30px;background:white}nav [aria-current=true],button:first-child{background:#105649;color:white}button:hover,nav a:hover{box-shadow:0 0 0 3px #89c3ac}h1{font:normal clamp(40px,6vw,76px)/1.04 Georgia;letter-spacing:-.045em;margin:16px 0;max-width:870px}h2{font:normal 28px Georgia;margin:0 0 16px}p{max-width:720px}small{display:block;font:600 12px system-ui;text-transform:uppercase;letter-spacing:.13em;color:#246254;margin-top:40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}article{min-width:0;padding:clamp(16px,3vw,34px);border-radius:22px;background:white;border:1px solid #d9ded5}article+article{background:#e1efe5}label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}input:not([type=checkbox]),textarea,select{display:block;font:16px/1.5 system-ui;width:100%;padding:12px;background:#fff;border:1px solid #9caea6;color:inherit;border-radius:10px;margin-bottom:14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#105649;width:18px;height:18px;vertical-align:middle}footer,.hint{color:#435c58;font-size:14px}footer{padding:16px 0 36px;border-top:1px solid #ccd4c9}#result{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#105649}@media(max-width:720px){.grid{grid-template-columns:1fr}nav{gap:5px}nav a{padding:10px;font-size:14px}}
+</style></head>
+<body><header><strong>AVAMALE / Studio</strong><nav><a id="bizLink" href="#biz">Biz Assist</a><a id="askLink" href="#ask">AskDocs</a><a href="https://talk-with-a-friend-overview.onrender.com/">Talk with a Friend ↗</a></nav></header>
+<main><section id="biz"><small>Biz Assist &nbsp; / &nbsp; Merchant trial</small>
+<h1>“My order came without the second item.”</h1>
+<p>Turn a WhatsApp complaint into a reply you can edit and a checklist for your shop. Try a fictional order. Nothing is sent to WhatsApp.</p>
+<div class="grid"><article><h2>What went wrong?</h2>
+<label for="issue">Customer’s concern</label><select id="issue"><option value="missing">Missing item</option><option value="wrong">Wrong item</option><option value="late">Late delivery</option></select>
+<label for="item">Item or order description</label><input id="item" maxlength="90" value="second pack of rice">
+<label for="time">When can you follow up?</label><input id="time" maxlength="45" value="4 pm today">
+<p class="hint">Changing the details clears the checks. Generate a new draft to replace your edits.</p>
+<div class="row"><button id="draft">Prepare reply →</button></div><div id="tasks"></div></article>
+<article><h2>Review before sending</h2><label for="reply">Editable reply</label><textarea id="reply" rows="7"></textarea><div class="row"><button id="copy">Copy reply</button></div><p role="status" id="notice"></p><p class="hint">Confirm the order and your shop policy before offering a refund or replacement. Only the reply is copied.</p></article></div></section>
+<section id="ask" hidden><small>AskDocs &nbsp; / &nbsp; Source finder</small><h1>Where did the lecturer say that?</h1><p>Find the exact line in your notes before quoting it. This trial searches pasted text for keywords. It never invents an answer.</p>
+<div class="grid"><article><h2>Course notes</h2><label for="notes">Sample handout · replace with plain text</label><textarea id="notes" rows="6" maxlength="30000">Database systems · Practice handout
+A primary key uniquely identifies each row.
+A foreign key references a key in another table.
+The submission deadline is Friday at noon.</textarea>
+<label for="query">Question or keywords</label><input id="query" maxlength="180" value="When is the submission deadline?">
+<div class="row"><button id="find">Find evidence →</button><button id="miss">Try a missing fact</button><button id="clear">Clear</button></div></article>
+<article><h2>Source lines</h2><div id="result" role="status"></div><p class="hint">Check the wording in the original before citing. Line numbers count breaks in the text above.</p></article></div></section></main>
+<footer>Built in Lagos by Avamale Moses · Browser trials · Use fictional details. This page sends no input to a server. Reload to reset.</footer>
+<script>
+const byId = id => document.getElementById(id);
+function route(){
+  const ask = location.hash === '#ask';
+  byId('ask').hidden = !ask;
+  byId('biz').hidden = ask;
+  byId('askLink').setAttribute('aria-current', String(ask));
+  byId('bizLink').setAttribute('aria-current', String(!ask));
+  document.title = (ask ? 'AskDocs' : 'Biz Assist') + ' · AVAMALE Studio';
+}
+window.addEventListener('hashchange',route);
+route();
+const cases = {
+  missing:['was missing','the packing list and dispatch record','Compare the packed quantity with the receipt'],
+  wrong:['was different from what you ordered','the order details and item picked','Check the item, size and colour against the order'],
+  late:['hasn’t arrived yet','the rider’s latest delivery update','Check dispatch time and contact the rider']
+};
+const notice = byId('notice'), reply = byId('reply');
+function resetDraft(){
+  byId('tasks').replaceChildren();
+  byId('copy').disabled = true;
+  notice.textContent = 'Details changed. Prepare a fresh reply.';
+}
+for(const id of ['issue','item','time']) byId(id).oninput = resetDraft;
+function prepare(){
+  resetDraft();
+  const item = byId('item').value.trim(), time = byId('time').value.trim();
+  if(!item || !time){notice.textContent='Enter an item and a follow-up time.';return}
+  const [problem,check,task] = cases[byId('issue').value];
+  reply.value = 'Hi, thanks for letting us know. I’m sorry your ' + item + ' ' + problem + '. I’ll check ' + check + ' and update you by ' + time + '.';
+  for(const step of ['Match the order to the customer',task,'Set a reminder for ' + time]){
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox';
+    label.append(box,' '+step);
+    byId('tasks').append(label);
+  }
+  notice.textContent = 'Draft ready. Check the details and timing.';
+  byId('copy').disabled = false;
+}
+byId('draft').onclick = prepare;
+reply.oninput = () => {notice.textContent = 'Edited locally.'};
+byId('copy').onclick = async () => {
+  if(!reply.value.trim()){notice.textContent='Write a reply first.';return}
+  try{await navigator.clipboard.writeText(reply.value);notice.textContent='Copied. Nothing was sent.'}
+  catch{reply.select();notice.textContent='Select Copy on your device.'}
+};
+prepare();
+const notes=byId('notes'), query=byId('query'), result=byId('result');
+const skip = new Set('a an the of for to when where why what is are was does do did how in on at my i can will'.split(' '));
+function words(text){return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!skip.has(w))}
+function findEvidence(){
+  const terms = [...new Set(words(query.value))];
+  if(!terms.length){result.textContent='Enter a specific keyword.';return}
+  const lines = notes.value.split('\n'), found=[];
+  for(let i=0;i<lines.length && found.length<5;i++){
+    const tokens = new Set(words(lines[i]));
+    if(terms.every(t=>tokens.has(t))) found.push('Line '+(i+1)+'\n'+lines[i]);
+  }
+  result.textContent=found.join('\n\n') || 'No matching line found. Try fewer keywords or check another source.';
+}
+byId('find').onclick=findEvidence;
+byId('miss').onclick=()=>{query.value='What is the exam venue?';findEvidence()};
+byId('clear').onclick=()=>{notes.value=query.value=result.textContent='';notes.focus()};
+notes.oninput=query.oninput=()=>{result.textContent='Run the search again to refresh the evidence.'};
+query.onkeydown=e=>{if(e.key==='Enter')findEvidence()};
+findEvidence();
+</script></body></html>
