@@ -1,3 +1,4 @@
+import { chunkText } from "../../lib/parsing/chunker";
 import React, { useCallback, useRef, useState } from "react";
 import { useAudio } from "../../context/AudioContext";
 import { useModelEngine } from "../../context/ModelEngineContext";
@@ -160,7 +161,11 @@ export function ChatPane() {
       try {
         const { text, result } = await answerQuery(query, {
           ...answerConfig,
-          workspaceChunks: Object.values(ws.chunks),
+          // Rebuild from page markers so documents imported before the overlap fix
+          // cannot cite text copied from an adjacent page.
+          workspaceChunks: ws.active_mode === "StrictDocumentOnly" ?
+            Object.entries(ws.documents).flatMap(([docId, text]) =>
+              chunkText(text).map((c, i) => ({ ...c, docId, id: docId + "::chunk-" + i }))) : undefined,
         });
         await reveal(assistantId, text);
         setMessages((m) =>
@@ -182,7 +187,7 @@ export function ChatPane() {
         scrollEnd();
       }
     },
-    [answerConfig, reveal, scrollEnd, ws.chunks],
+    [answerConfig, reveal, scrollEnd, ws.documents],
   );
 
   const speak = useCallback(
