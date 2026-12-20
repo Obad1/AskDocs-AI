@@ -360,3 +360,26 @@ def test_external_links_and_phone_numbers_are_not_relayed(client):
     assert two.receive_json()["type"] == "partner_left"
     one.close()
     two.close()
+
+
+def test_report_bypasses_skip_limit_and_storage_failure_ends_both_sessions(client, monkeypatch):
+    import time
+    first, second = session(client), session(client)
+    one = join(client, first)
+    one.receive_json()
+    two = join(client, second)
+    one.receive_json()
+    two.receive_json()
+    for member in talk.strangers.values():
+        member.switch_times.extend([time.monotonic()] * 8)
+    monkeypatch.setattr(talk, "database_ready", lambda: True)
+    monkeypatch.setattr(talk, "persist_report", lambda *_: False)
+    one.send_json({"type": "report", "reason": "threats"})
+    result = one.receive_json()
+    assert result["type"] == "reported" and result["receipt"] is None
+    assert two.receive_json()["type"] == "partner_left"
+    for ws in (one, two):
+        assert ws.receive_json()["type"] == "error"
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+    assert not talk.strangers
