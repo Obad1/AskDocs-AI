@@ -268,10 +268,11 @@ async def secure_headers(request: Request, call_next):
     result.headers["X-Content-Type-Options"] = "nosniff"
     result.headers["Referrer-Policy"] = "no-referrer"
     result.headers["X-Frame-Options"] = "DENY"
+    result.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     result.headers["Content-Security-Policy"] = (
         "default-src 'self'; connect-src 'self' ws: wss:; "
         "script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        "object-src 'none'; base-uri 'none'; form-action 'self'"
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
     )
     return result
 
