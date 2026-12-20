@@ -375,3 +375,47 @@ async function refreshAvailability(){
 }
 refreshAvailability();
 setInterval(refreshAvailability,10000);
+
+if(document.getElementById('together')){
+  const rounds=[
+    ['A free Saturday in Lagos. Where first?', 'Beach at sunrise','Live music at night','What song would you take along?'],
+    ['You can learn one skill overnight.', 'Play any instrument','Speak any language','Who would you surprise first?'],
+    ['What makes a catch-up better?', 'Walking together','A long meal','Where would you go?'],
+    ['Your friend has a tough day. What helps?', 'Just listen','Make them laugh','What helps you on a difficult day?'],
+    ['If we started a club tomorrow…','Film nights','Food adventures','What would the first event be?']
+  ];
+  let index=0,first=null;
+  const phase=$('#pair-phase'),question=$('#pair-question'),buttons=$('#pair-buttons');
+  function renderPair(title,prompt,options){
+    phase.textContent=title;
+    question.textContent=prompt;
+    buttons.replaceChildren();
+    for(const [label,action] of options){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=label;
+      button.onclick=()=>{action();buttons.firstElementChild.focus({preventScroll:true})};
+      buttons.append(button);
+    }
+  }
+  function nextRound(){first=null;index=(index+1)%rounds.length;choose()}
+  function choose(){
+    const [prompt,a,b,follow]=rounds[index];
+    renderPair('Round '+(index+1)+' / '+rounds.length+' · Player '+(first===null?1:2),prompt,[a,b].map(answer=>[answer,()=>{
+      if(first===null){
+        first=answer;
+        renderPair('First choice locked','Pass the phone to player 2.',[['I’m player 2',choose]]);
+      }else{
+        renderPair('Both choices locked','Ready to compare?',[['Reveal together',()=>{
+          renderPair(first===answer?'You matched!':'Two different picks','1. '+first+' · 2. '+answer,[[follow+' →',nextRound]]);
+          buttons.firstElementChild.textContent='Next round →';
+          const line=document.createElement('p');line.textContent=follow;buttons.prepend(line);
+          buttons.firstElementChild.tabIndex=-1;
+          first=null;
+        }]]);
+      }
+    }]));
+  }
+  $('#pair-reset').onclick=nextRound;
+  choose();
+}
