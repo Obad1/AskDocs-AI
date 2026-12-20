@@ -14,18 +14,23 @@
 <main>
 <section class="hero" id="hero">
 <div class="hero-copy"><div class="mobile-conversation-mark" aria-hidden="true"><span>Hey, how’s it going?</span><span>I could use a chat.</span></div>
-<div class="eyebrow">✦ ONE HELLO CAN CHANGE A DAY</div>
+<div class="eyebrow">✦ 18+ &nbsp; / &nbsp; TALK WITH A FRIEND</div>
 <h1>One person.<br><em>One conversation.</em></h1>
-<p class="subhead">Feeling social, curious or just bored? Meet a random stranger for a free, anonymous, one-to-one text conversation. No invite links. No signup. No awkward introductions.</p>
-<div class="hero-stats"><span><span class="mini-check">✓</span> Real people, never bots</span><span><span class="mini-check">✓</span> One-to-one text</span><span><span class="mini-check">✓</span> Skip or leave</span></div><div class="how-it-works"><span>01 · Enter the queue</span><span>02 · Find someone online</span><span>03 · Say hello</span></div>
-<div class="start-card">
+<p class="subhead">With a friend? Try a round on one phone. Here on your own? Check whether one-to-one text matching is open.</p>
+<div class="start-card" id="join">
 <label class="check-row"><input type="checkbox" id="adult-confirmed"> <span>I confirm I am at least 18 years old.</span></label>
 <label class="check-row"><input type="checkbox" id="rules-accepted"><span>I agree to be respectful, not share private details, and use skip/report for unsafe behaviour.</span></label>
 <button class="primary-button" id="find-stranger" type="button" disabled>Meet a stranger <span aria-hidden="true">↗</span></button>
 <p class="card-note">A match needs another actual person online. If no one is waiting, you can leave and try again later. Beta is not actively moderated or age-verified.</p><p id="home-availability" class="live-availability" role="status">Checking availability…</p>
 </div>
 </div>
-<div class="hero-art" aria-hidden="true"><div class="art-halo halo-one"></div><div class="art-halo halo-two"></div><div class="art-card card-back"><span class="chat-avatar pink"></span><span class="line long"></span><span class="line short"></span></div><div class="art-card card-front"><span class="chat-avatar mint"></span><span class="art-chat">Hey, stranger! 👋</span><span class="art-chat answer">Hey! What's on your mind?</span><div class="art-foot"><span></span><span></span><span></span></div></div><span class="art-sparkle top">✳</span><span class="art-sparkle bottom">✦</span></div>
+<div id="together" class="pair-shell">
+<div class="pair-kicker">TWO PLAYERS &nbsp; / &nbsp; ONE PHONE</div>
+<h2>Same wavelength?</h2><p>Choose in private, pass the phone and reveal both answers. Your picks stay on this screen.</p>
+<div class="pair-card" aria-live="polite"><span id="pair-phase"></span><h3 id="pair-question"></h3><div id="pair-buttons"></div></div>
+<button id="pair-reset" type="button">Skip this question ↗</button>
+</div>
+<nav class="pair-nav" aria-label="Quick links"><a href="#together">Play together</a><a href="#join">Chat</a><a href="/safety">Safety ↗</a></nav>
 </section>
 <section id="chat-screen" class="chat-screen hidden" aria-label="Anonymous random stranger chat">
 <div class="chat-header"><div class="partner"><span class="partner-avatar">✦</span><div><h1>Someone new</h1><p id="presence-text" role="status">Finding a stranger…</p></div></div><div class="chat-tools"><button id="next-stranger" type="button" class="text-button" disabled>Next</button><button id="report-stranger" type="button" class="text-button report-button" disabled>Report</button><button id="leave-room" type="button" class="text-button leave-button">Leave chat</button></div></div>
