@@ -326,10 +326,13 @@ async def match_status():
     _purge_expired()
     count = sum(1 for p in strangers.values() if p.waiting and p.socket)
     connected = sum(1 for p in strangers.values() if p.socket)
+    ready = public_matching_enabled()
+    if ready and (os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL")):
+        ready = await asyncio.to_thread(storage_healthy)
     return {"online": connected, "waiting": count,
             "matches": sum(1 for p in strangers.values() if p.partner and p.socket) // 2,
             "mode": "real_users_only",
-            "availability": "best_effort" if public_matching_enabled() else "safety_hold"}
+            "availability": "best_effort" if ready else "safety_hold"}
 
 
 @app.post("/api/sessions")
