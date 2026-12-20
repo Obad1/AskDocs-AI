@@ -56,10 +56,20 @@ export async function answerQuery(
   opts: AnswerOpts,
 ): Promise<{ text: string; result: QueryResult }> {
   const threshold = opts.threshold ?? 0.5;
-  const chunks = await retrieve(query, { useReranker: opts.useReranker ?? false });
+  const retrieved = await retrieve(query, { useReranker: opts.useReranker ?? false });
 
+  const chunks = opts.mode === "StrictDocumentOnly"
+    ? retrieved.filter(c => Number.isFinite(c.score) && c.score >= threshold && c.text.trim())
+    : retrieved;
   const topScore = chunks.length ? chunks[0].score : 0;
   const { level, score } = computeRetrievalConfidence(topScore, threshold);
+
+  if (opts.mode === "StrictDocumentOnly" && !chunks.length) {
+    return {
+      text: "I could not find evidence for that in the provided documents.",
+      result: { retrieved_chunks: [], confidence: "Low", score: 0, chunks: [] },
+    };
+  }
 
   const context = assembleContext(chunks);
 
