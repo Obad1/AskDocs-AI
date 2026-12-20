@@ -158,7 +158,10 @@ export function ChatPane() {
         { id: assistantId, role: "assistant", content: "" },
       ]);
       try {
-        const { text, result } = await answerQuery(query, answerConfig);
+        const { text, result } = await answerQuery(query, {
+          ...answerConfig,
+          workspaceChunks: Object.values(ws.chunks),
+        });
         await reveal(assistantId, text);
         setMessages((m) =>
           m.map((msg) =>
@@ -179,7 +182,7 @@ export function ChatPane() {
         scrollEnd();
       }
     },
-    [answerConfig, reveal, scrollEnd],
+    [answerConfig, reveal, scrollEnd, ws.chunks],
   );
 
   const speak = useCallback(
