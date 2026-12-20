@@ -5,17 +5,17 @@
 <style>
 *{box-sizing:border-box}body{margin:0 auto;width:min(1100px,92%);background:#f7f6ef;color:#142d2d;font:17px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #ccd4c9}strong{letter-spacing:.12em}nav a,button{font:600 15px system-ui;cursor:pointer;color:#15564b;padding:12px 16px;text-decoration:none;border:1px solid #bfd1c9;border-radius:30px;background:white}nav [aria-current=true],button:first-child{background:#105649;color:white}button:hover,nav a:hover{box-shadow:0 0 0 3px #89c3ac}h1{font:normal clamp(40px,6vw,76px)/1.04 Georgia;letter-spacing:-.045em;margin:16px 0;max-width:870px}h2{font:normal 28px Georgia;margin:0 0 16px}p{max-width:720px}small{display:block;font:600 12px system-ui;text-transform:uppercase;letter-spacing:.13em;color:#246254;margin-top:40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}article{min-width:0;padding:clamp(16px,3vw,34px);border-radius:22px;background:white;border:1px solid #d9ded5}article+article{background:#e1efe5}label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}input:not([type=checkbox]),textarea,select{display:block;font:16px/1.5 system-ui;width:100%;padding:12px;background:#fff;border:1px solid #9caea6;color:inherit;border-radius:10px;margin-bottom:14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#105649;width:18px;height:18px;vertical-align:middle}footer,.hint{color:#435c58;font-size:14px}footer{padding:16px 0 36px;border-top:1px solid #ccd4c9}#result{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#105649}@media(max-width:720px){.grid{grid-template-columns:1fr}nav{gap:5px}nav a{padding:10px;font-size:14px}}
 </style></head>
-<body><header><strong>AVAMALE / Studio</strong><nav><a id="bizLink" href="#biz">Biz Assist</a><a id="askLink" href="#ask">AskDocs</a><a href="https://talk-with-a-friend-overview.onrender.com/">Talk with a Friend ↗</a></nav></header>
-<main><section id="biz"><small>Biz Assist &nbsp; / &nbsp; Merchant trial</small>
-<h1>“My order came without the second item.”</h1>
-<p>Turn a WhatsApp complaint into a reply you can edit and a checklist for your shop. Try a fictional order. Nothing is sent to WhatsApp.</p>
+<body><header><strong>AVAMALE / Studio</strong><nav><a id="bizLink" href="#biz">Biz Assist</a><a id="askLink" href="https://avamale-askdocs.onrender.com/">AskDocs</a><a href="https://talk-with-a-friend.onrender.com/">Talk with a Friend ↗</a></nav></header>
+<main><section id="biz"><small>Biz Assist &nbsp; / &nbsp; Order support</small>
+<h1>Resolve an order complaint.</h1>
+<p>Turn a WhatsApp complaint into a reply you can edit and a checklist for your shop. Review and copy your reply into WhatsApp yourself. Nothing sends automatically.</p>
 <div class="grid"><article><h2>What went wrong?</h2>
 <label for="issue">Customer’s concern</label><select id="issue"><option value="missing">Missing item</option><option value="wrong">Wrong item</option><option value="late">Late delivery</option></select>
-<label for="item">Item or order description</label><input id="item" maxlength="90" value="second pack of rice">
-<label for="time">When can you follow up?</label><input id="time" maxlength="45" value="4 pm today">
+<label for="item">Item or order description</label><input id="item" maxlength="90" placeholder="e.g. second pack of rice">
+<label for="time">When can you follow up?</label><input id="time" maxlength="45" placeholder="e.g. 4 pm today">
 <p class="hint">Changing the details clears the checks. Generate a new draft to replace your edits.</p>
 <div class="row"><button id="draft">Prepare reply →</button></div><div id="tasks"></div></article>
-<article><h2>Review before sending</h2><label for="reply">Editable reply</label><textarea id="reply" rows="7"></textarea><div class="row"><button id="copy">Copy reply</button></div><p role="status" id="notice"></p><p class="hint">Confirm the order and your shop policy before offering a refund or replacement. Only the reply is copied.</p></article></div></section>
+<article><h2>Review before sending</h2><label for="reply">Editable reply</label><textarea id="reply" rows="7"></textarea><div class="row"><button id="copy">Copy reply</button></div><p role="status" id="notice"></p><p class="hint">Confirm the order and your shop policy before offering a refund or replacement. Only the reply is copied.</p></article></div><article style="margin-bottom:24px;overflow-wrap:anywhere"><h2>Open follow-ups</h2><p class="hint">Save only the order code, issue and follow-up time on this device. Reusing a code updates it. No notifications are sent.</p><label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24"><div class="row"><button id="saveCase">Save follow-up</button></div><p role="status" id="caseMsg"></p><div id="followups"></div></article></section>
 <section id="ask" hidden><small>AskDocs &nbsp; / &nbsp; Source finder</small><h1>Where did the lecturer say that?</h1><p>Find the exact line in your notes before quoting it. This trial searches pasted text for keywords. It never invents an answer.</p>
 <div class="grid"><article><h2>Course notes</h2><label for="notes">Sample handout · replace with plain text</label><textarea id="notes" rows="6" maxlength="30000">Database systems · Practice handout
 A primary key uniquely identifies each row.
@@ -24,7 +24,7 @@ The submission deadline is Friday at noon.</textarea>
 <label for="query">Question or keywords</label><input id="query" maxlength="180" value="When is the submission deadline?">
 <div class="row"><button id="find">Find evidence →</button><button id="miss">Try a missing fact</button><button id="clear">Clear</button></div></article>
 <article><h2>Source lines</h2><div id="result" role="status"></div><p class="hint">Check the wording in the original before citing. Line numbers count breaks in the text above.</p></article></div></section></main>
-<footer>Built in Lagos by Avamale Moses · Browser trials · Use fictional details. This page sends no input to a server. Reload to reset.</footer>
+<footer>Built in Lagos by Avamale Moses · Keep customer details out of drafts. Saved follow-ups stay in this browser until cleared.</footer>
 <script>
 const byId = id => document.getElementById(id);
 function route(){
@@ -71,7 +71,46 @@ byId('copy').onclick = async () => {
   try{await navigator.clipboard.writeText(reply.value);notice.textContent='Copied. Nothing was sent.'}
   catch{reply.select();notice.textContent='Select Copy on your device.'}
 };
-prepare();
+resetDraft();
+notice.textContent='Enter the item and your follow-up time.';
+const list = byId('followups');
+const storageKey='biz-assist.followups.v1';
+function readCases(){
+  const records=JSON.parse(localStorage.getItem(storageKey)||'[]');
+  if(!Array.isArray(records)) throw Error();
+  return records;
+}
+function displayCases(){
+  try{
+    const records=readCases();
+    list.replaceChildren();
+    if(!records.length)list.textContent='No open follow-ups.';
+    for(const entry of records){
+      const row=document.createElement('p'),done=document.createElement('button');
+      row.textContent=entry.id+' · '+entry.issue+' · '+entry.time+' ';
+      done.textContent='Mark resolved';
+      done.onclick=()=>{
+        try{
+          localStorage.setItem(storageKey,JSON.stringify(readCases().filter(x=>x.id!==entry.id)));
+          displayCases();
+        }catch{list.textContent='Could not update saved cases.'}
+      };
+      row.append(done);list.append(row);
+    }
+  }catch{list.textContent='Browser storage unavailable. Follow-ups cannot be saved.'}
+}
+byId('saveCase').onclick=()=>{
+  const id=byId('orderCode').value.trim().toUpperCase();
+  if(!/^[A-Z0-9-]{1,24}$/.test(id)||byId('copy').disabled){byId('caseMsg').textContent='Prepare a reply and enter an order code using letters, digits or hyphens.';return}
+  try{
+    const records=readCases().filter(x=>x.id!==id);
+    records.unshift({id,issue:byId('issue').selectedOptions[0].textContent,time:byId('time').value.trim()});
+    localStorage.setItem(storageKey,JSON.stringify(records));
+    byId('caseMsg').textContent='Saved on this device.';
+    displayCases();
+  }catch{byId('caseMsg').textContent='Could not save on this device.'}
+};
+displayCases();
 const notes=byId('notes'), query=byId('query'), result=byId('result');
 const skip = new Set('a an the of for to when where why what is are was does do did how in on at my i can will'.split(' '));
 function words(text){return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!skip.has(w))}
