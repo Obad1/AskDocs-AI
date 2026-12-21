@@ -39,7 +39,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 #reviewReason{margin:0 0 12px}
 aside article{margin:0 0 16px}.feedbackActions{margin-top:8px}.feedbackActions button{font-size:14px}
 @media(max-width:760px){.workspace{grid-template-columns:minmax(0,1fr)}#actions button{flex:1 1 145px}}
-</style></head>
+#shop{flex:1;min-width:120px;margin:0}#importCases[hidden]{display:none}.ticket{padding:15px 0;border-bottom:1px solid #dae1f2}.ticket .row{margin-top:10px}.late{color:#a33015;font-weight:bold}#due{min-width:0;max-width:100%}</style></head>
 
 <body><header><strong><span class="logo" aria-hidden="true">B</span> Biz Assist</strong><nav aria-label="Workspace"><a id="draftNav" href="#biz">Draft a reply</a><a href="#cases">Follow-ups <b id="total">0</b></a></nav></header>
 <main><section id="biz"><small>Merchant workspace</small>
@@ -49,6 +49,10 @@ aside article{margin:0 0 16px}.feedbackActions{margin-top:8px}.feedbackActions b
 <article>
 <section class="stage" id="inputStage" aria-labelledby="inputTitle">
 <p class="stage-tag">1 of 3</p><h2 id="inputTitle">Draft a reply</h2>
+<label for="shop">Shop on this device</label><div class="row"><select id="shop"></select><button id="newShop" type="button">+ Add shop</button></div>
+<p class="hint">Separate lists on this browser. Anyone with access can switch shops. Check the sending account in WhatsApp. Account linking is pending.</p>
+<label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24">
+<label for="tone">Reply style</label><select id="tone"><option>Friendly</option><option>Formal</option><option>Nigerian Pidgin</option></select>
 <label for="customer">Customer message</label><textarea id="customer" rows="4" maxlength="1800" required aria-describedby="messageHint" placeholder="e.g. I paid for two packs of rice but only got one."></textarea>
 <p class="hint" id="messageHint">Leave out names, phone numbers and payment details. Your message stays in this tab and is not copied into the draft.</p>
 <label for="issue">Issue type <span class="hint">(optional)</span></label>
@@ -88,9 +92,9 @@ aside article{margin:0 0 16px}.feedbackActions{margin-top:8px}.feedbackActions b
 <p id="feedbackStatus" role="status" class="hint"></p></article></aside>
 </div>
 <article id="cases" style="margin-bottom:24px;overflow-wrap:anywhere">
-<h2>Follow-ups</h2><p class="hint">Save only the order code, issue and follow-up time on this device. Reusing a code updates it. No notifications are sent.</p>
-<label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24"><div class="row"><button id="saveCase" class="primary" type="button" disabled>Save follow-up</button></div>
-<p role="status" id="caseMsg"></p><div id="followups"></div></article></section>
+<h2>Follow-ups</h2><p class="hint"><span id="shopName"></span> · Private to this browser. Import a reminder into your calendar for alerts. Only the order code goes into the reminder.</p>
+<label for="due">Reminder date and time (local)</label><input id="due" type="datetime-local"><label for="alias">Customer nickname (optional, saved locally)</label><input id="alias" maxlength="36"><div class="row"><button id="saveCase" class="primary" type="button" disabled>Save follow-up</button></div>
+<p role="status" id="caseMsg"></p><div id="followups"></div><details><summary id="archive">Resolved</summary><div id="closed"></div></details><div class="row"><button id="backup">Back up shop</button><button id="restore">Restore cases</button><input hidden type="file" id="importCases" accept=".json"></div><p class="hint">Backups include nicknames and order details in plain text. Store privately. Restoring skips existing order codes.</p></article></section>
 </main>
 <footer>Built in Lagos by Avamale Moses · No automatic sending or inbox access. Follow-ups and feedback stay in this browser until cleared.</footer>
 <script>
@@ -148,6 +152,11 @@ function startDraft(keep){
   if(!keep){
     const action=issues[values.category][1];
     reply.value='Hi, thanks for letting us know. I’m sorry about the trouble. I’ll '+action+(values.time?' and update you by '+values.time+'.':'. I’ll get back to you once I’ve checked.');
+    if(byId('tone').selectedIndex===1)reply.value='Thank you for bringing this to our attention. I apologise for the inconvenience. I will '+action+(values.time?' and provide an update by '+values.time+'.':'. I will follow up after reviewing the details.');
+    if(byId('tone').selectedIndex===2){
+      const actions={missing:'check wetin dem pack',wrong:'compare wetin you order with wetin dem send',late:'check where your delivery dey',damage:'check wetin happen to the item',refund:'check how the refund fit work',paid:'check the payment and delivery',cancel:'check if we still fit cancel the order',price:'check the price we agree on',other:'check wetin happen'};
+      reply.value='Thanks for letting us know. No vex for the wahala. I go '+actions[values.category]+(values.time?' and get back to you by '+values.time+'.':'. I go update you once I confirm.');
+    }
     edited=false;
   }
   byId('saveCase').disabled=false;
@@ -199,37 +208,91 @@ try{
   const saved=JSON.parse(localStorage.getItem('biz-assist.feedback.v1')||'null');
   if(saved && (saved.rating==='helpful'||saved.rating==='needsWork')) byId(saved.rating).setAttribute('aria-pressed','true');
 }catch{}
-const list=byId('followups'), storageKey='biz-assist.followups.v1';
-function readCases(){
-  const records=JSON.parse(localStorage.getItem(storageKey)||'[]');
-  if(!Array.isArray(records)) throw Error();
-  return records;
+const prefix='biz-assist.followups.v1', shopsKey='biz.shops.v1', msg=byId('caseMsg'),shop=byId('shop');
+let shops=['My shop'],current=0;
+try{shops=JSON.parse(localStorage.getItem(shopsKey)||'["My shop"]')}catch{}
+shops.forEach((n,i)=>shop.add(new Option(n,String(i))));
+const key=()=>prefix+(current?'.'+current:'');
+function switchShop(){
+ if((customer.value||reply.value)&&!confirm('Clear this draft and switch shops?')){shop.selectedIndex=current;return}
+ current=shop.selectedIndex;
+ for(const id of ['orderCode','alias','due','time','item','policy','customer','reply','reviewReply'])byId(id).value='';
+ for(const id of ['reviewSummary','inputNotice','caseMsg','editNotice'])byId(id).textContent='';
+ byId('issue').selectedIndex=byId('tone').selectedIndex=0;
+ snapshot=null;edited=false;clearReview();byId('saveCase').disabled=byId('continueDraft').hidden=true;
+ showStage('inputStage','customer');displayCases();
+}
+shop.onchange=switchShop;
+byId('newShop').onclick=()=>{
+ const name=prompt('Shop name for this browser')?.trim();
+ if(!name)return;
+ if(name.length>48||shops.some(x=>x.toLowerCase()===name.toLowerCase()))return alert('Choose a unique shop name up to 48 characters.');
+ try{
+ const all=JSON.parse(localStorage.getItem(shopsKey)||'["My shop"]');
+ if(JSON.stringify(all)!==JSON.stringify(shops))return alert('Reload to see changes from another tab.');
+ localStorage.setItem(shopsKey,JSON.stringify([...shops,name]));
+ shop.add(new Option(name,String(shops.length)));shops.push(name);shop.selectedIndex=shops.length-1;switchShop();
+ }catch{alert('Could not save this shop.')}
+};
+const records=()=>JSON.parse(localStorage.getItem(key())||'[]');
+function save(rows){localStorage.setItem(key(),JSON.stringify(rows));displayCases()}
+function download(name,type,body){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+const stamp=n=>new Date(n).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+function calendar(x){
+ download(x.id+'.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AVAMALE//Biz Assist//EN','BEGIN:VEVENT','UID:'+crypto.randomUUID()+'@bizassist','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(x.due),'DTEND:'+stamp(x.due+900000),'SUMMARY:Follow up on '+x.id,'BEGIN:VALARM','TRIGGER:-PT10M','ACTION:DISPLAY','DESCRIPTION:Order follow-up','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n'));
+ msg.textContent='Import the downloaded event into your calendar. Resolve or change calendar alerts separately.';
 }
 function displayCases(){
-  try{
-    const records=readCases();byId('total').textContent=String(records.length);list.replaceChildren();
-    if(!records.length) list.textContent='No open follow-ups.';
-    for(const entry of records){
-      const row=document.createElement('p'),done=document.createElement('button');
-      row.textContent=entry.id+' · '+entry.issue+(entry.time?' · '+entry.time:' · No time set')+' ';
-      done.textContent='Mark resolved';done.type='button';
-      done.onclick=()=>{
-        try{localStorage.setItem(storageKey,JSON.stringify(readCases().filter(x=>x.id!==entry.id)));displayCases();}
-        catch{list.textContent='Could not update saved cases.';}
-      };
-      row.append(done);list.append(row);
-    }
-  }catch{list.textContent='Browser storage unavailable. Follow-ups cannot be saved.';}
+ const list=byId('followups'),closed=byId('closed');
+ list.replaceChildren();closed.replaceChildren();byId('shopName').textContent=shops[current];
+ try{
+ const rows=records().sort((a,b)=>(a.due||Infinity)-(b.due||Infinity));
+ for(const x of rows){
+ const row=document.createElement('div'),actions=document.createElement('div');
+ row.className='ticket';actions.className='row';
+ row.textContent=[x.id,x.alias,x.issue,x.time,x.due&&new Date(x.due).toLocaleString()].filter(Boolean).join(' · ');
+ if(!x.done&&x.due&&x.due<Date.now()){row.prepend('Overdue · ');row.classList.add('late')}
+ const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b)};
+ btn(x.done?'Reopen':'Mark resolved',()=>{try{save(records().map(y=>y.id===x.id?{...y,done:!x.done}:y))}catch{msg.textContent='Update failed.'}});
+ if(!x.done&&x.due)btn('Add to calendar',()=>calendar(x));
+ if(x.done)btn('Delete',()=>{if(confirm('Delete this saved record?'))save(records().filter(y=>y.id!==x.id))});
+ row.append(actions);(x.done?closed:list).append(row);
+ }
+ byId('total').textContent=list.childElementCount;
+ byId('archive').textContent='Resolved ('+closed.childElementCount+')';
+ if(!list.childElementCount)list.textContent='No open follow-ups.';
+ }catch{msg.textContent='Browser storage unavailable. Follow-ups cannot be loaded.'}
 }
 byId('saveCase').onclick=()=>{
-  const id=byId('orderCode').value.trim().toUpperCase();
-  if(!snapshot||!/^[A-Z0-9-]{1,24}$/.test(id)){byId('caseMsg').textContent='Prepare a reply and enter an order code using letters, digits or hyphens.';return;}
-  try{
-    const records=readCases().filter(x=>x.id!==id);
-    records.unshift({id,issue:issues[snapshot.category][0],time:snapshot.time});
-    localStorage.setItem(storageKey,JSON.stringify(records));
-    byId('caseMsg').textContent='Saved on this device.';displayCases();
-  }catch{byId('caseMsg').textContent='Could not save on this device.';}
+ const id=byId('orderCode').value.trim().toUpperCase();
+ if(!snapshot||!/^[A-Z0-9-]{1,24}$/.test(id)){msg.textContent='Prepare a draft and enter an order code using letters, digits or hyphens.';return}
+ if(JSON.stringify(getDetails())!==JSON.stringify(snapshot)){msg.textContent='Review the updated details first.';return}
+ try{
+ const rows=records();
+ if(rows.some(x=>x.id===id)&&!confirm('Replace the saved follow-up for '+id+'?'))return;
+ const due=byId('due').value;
+ save([{id,issue:issues[snapshot.category][0],time:snapshot.time,alias:byId('alias').value.trim(),due:due?Date.parse(due):null},...rows.filter(x=>x.id!==id)]);
+ msg.textContent='Saved in '+shops[current]+'.';
+ }catch{msg.textContent='Could not save on this device.'}
 };
-displayCases();
+byId('backup').onclick=()=>download('biz-assist.json','application/json',JSON.stringify({version:1,shop:shops[current],cases:records()}));
+byId('restore').onclick=()=>byId('importCases').click();
+byId('importCases').onchange=async e=>{
+ const f=e.target.files[0],target=current;e.target.value='';if(!f)return;
+ try{
+ if(f.size>3000000)throw Error();
+ const data=JSON.parse(await f.text());
+ if(target!==current||data.version!==1||!Array.isArray(data.cases)||typeof data.shop!=='string')throw Error();
+ const rows=records(),ids=new Set(rows.map(x=>x.id)),n=rows.length;
+ for(const {id,issue,time,alias,due,done} of data.cases){
+ if(typeof id!=='string'||!/^[A-Z0-9-]{1,24}$/.test(id)||typeof issue!=='string'||![issue,time,alias].every(x=>x==null||typeof x==='string'&&x.length<120)||due!=null&&(!Number.isSafeInteger(due)||due<0||due>253402300000000))throw Error();
+ if(!ids.has(id)){rows.push({id,issue,time,alias,due,done:done===true});ids.add(id)}
+ }
+ if(confirm('Add '+(rows.length-n)+' cases from '+data.shop+' to '+shops[current]+'?')){save(rows);msg.textContent='Restored '+(rows.length-n)+' cases.'}
+ }catch{msg.textContent='Unable to restore. Check your file and shop.'}
+};
+displayCases();window.addEventListener('storage',displayCases);
+setInterval(()=>{if(!document.activeElement?.closest('.ticket'))displayCases()},60000);
 </script></body></html>
