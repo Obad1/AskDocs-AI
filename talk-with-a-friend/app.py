@@ -29,6 +29,7 @@ from feedback import install as install_feedback
 install_feedback(app)
 from games import router as games_router
 app.include_router(games_router)
+from safety import supervised, admission_open, redeem
 from safety import install as install_safety, database_ready, persist_report, public_matching_enabled, storage_healthy
 install_safety(app)
 logger = logging.getLogger('talk.friend.safety')
@@ -183,7 +184,7 @@ async def _unpair(person: Stranger, *, requeue: bool, reason: str | None = None)
             # Local regression suite uses nonpersistent test-only reports.
             durable = True
         message = ("Report recorded for manual review. This person is blocked for this "
-                   "session. Reports are not actively monitored."
+                   "session. Reports are not actively monitored around the clock."
                    if durable else
                    "This person was blocked, but we could not securely save the report. "
                    "Do not continue chatting until reporting is available.")
@@ -329,7 +330,7 @@ async def match_status():
     _purge_expired()
     count = sum(1 for p in strangers.values() if p.waiting and p.socket)
     connected = sum(1 for p in strangers.values() if p.socket)
-    ready = public_matching_enabled()
+    ready = admission_open()
     if ready and (os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL")):
         ready = await asyncio.to_thread(storage_healthy)
     return {"online": connected, "waiting": count,
@@ -346,7 +347,7 @@ async def start_session(request: Request):
         raise HTTPException(400, "Confirm the age requirement and chat rules")
     if not isinstance(payload, dict) or payload.get("adult_confirmed") is not True or payload.get("rules_accepted") is not True:
         raise HTTPException(400, "Adults 18+ must agree to the chat rules")
-    if not public_matching_enabled():
+    if not admission_open():
         raise HTTPException(503, "Public stranger matching is closed pending safety review")
     if (os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL")) and not await asyncio.to_thread(storage_healthy):
         raise HTTPException(503, "Private report storage unavailable; new matches paused")
@@ -365,6 +366,8 @@ async def start_session(request: Request):
         if len(strangers) >= MAX_USERS:
             raise HTTPException(503, "All chat seats are currently occupied")
         attempts.append(now)
+        if supervised() and not redeem(payload.get("adult_proof")):
+            raise HTTPException(403, "Complete a fresh in-person adult check with the moderator")
         identifier = secrets.token_hex(12)
         raw_token = secrets.token_urlsafe(32)
         strangers[identifier] = Stranger(id=identifier, token_hash=_hash(raw_token))
@@ -374,7 +377,7 @@ async def start_session(request: Request):
 
 @app.websocket("/ws")
 async def chat(socket: WebSocket):
-    if not public_matching_enabled() or not _origin_allowed(socket):
+    if not admission_open() or not _origin_allowed(socket):
         await socket.close(code=1008)
         return
     await socket.accept()
@@ -436,8 +439,10 @@ async def chat(socket: WebSocket):
                 immediate_exit = True
                 break
             try:
-                raw = await asyncio.wait_for(socket.receive_text(), timeout=remaining)
+                raw = await asyncio.wait_for(socket.receive_text(), timeout=min(remaining, 10) if supervised() else remaining)
             except asyncio.TimeoutError:
+                if supervised() and admission_open():
+                    continue
                 await _send(socket, {"type": "error", "message": "Session expired. Start again."})
                 immediate_exit = True
                 break
@@ -454,6 +459,10 @@ async def chat(socket: WebSocket):
                 await _send(socket, {"type": "error", "message": "Session expired. Start again."})
                 break
             typ = payload.get("type")
+            if supervised() and not admission_open() and typ not in {"leave","report"}:
+                await _send(socket, {"type":"error","message":"Moderated session ended."})
+                immediate_exit = True
+                break
             if typ == "message":
                 msg = payload.get("text")
                 if not isinstance(msg, str):
@@ -464,7 +473,8 @@ async def chat(socket: WebSocket):
                     continue
                 # Baseline privacy/anti-spam friction, not comprehensive content moderation.
                 # Detect common link/email/long phone-number forms; never log message text.
-                if (re.search(r"(?i)(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})", msg)
+                if (re.search(r"(?<!\\w)@[\\w.]{2,}", msg)
+                        or re.search(r"(?i)(https?://|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})", msg)
                         or re.search(r"(?<![0-9])\+?[0-9][0-9 ()-]{7,}[0-9](?![0-9])", msg)):
                     await _send(socket, {"type": "error",
                                          "message": "Do not share links or contact details with strangers"})
@@ -505,7 +515,7 @@ async def chat(socket: WebSocket):
                     await _send(socket, {"type": "error", "message": "Choose a valid report reason"})
                     continue
                 person.switch_times.append(now)
-                await _unpair(person, requeue=True, reason=reason)
+                await _unpair(person, requeue=admission_open(), reason=reason)
             elif typ == "leave":
                 immediate_exit = True
                 # Client waits for this receipt before closing WebSocket.
