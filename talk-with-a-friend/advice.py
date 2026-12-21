@@ -6,6 +6,8 @@ or other health service offered here.
 """
 from __future__ import annotations
 
+from collections import deque
+from threading import Lock
 import asyncio
 import hashlib
 import hmac
@@ -66,6 +68,29 @@ def ensure_schema():
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf8")).hexdigest()
 
+
+_failed_hosts = {}
+_host_lock = Lock()
+
+def _require_host(request: Request):
+    peer = request.client.host if request.client else "unknown"
+    with _host_lock:
+        now = time.monotonic()
+        for key in list(_failed_hosts):
+            if _failed_hosts[key][-1] <= now - 60:
+                del _failed_hosts[key]
+        if len(_failed_hosts) >= 2048 and peer not in _failed_hosts:
+            raise HTTPException(429, "Try again later")
+        recent = _failed_hosts.get(peer, deque())
+        while recent and recent[0] <= now - 60:
+            recent.popleft()
+        if len(recent) >= 8:
+            raise HTTPException(429, "Try again later", headers={"Retry-After":"60"})
+        if not _host_allowed(request.headers.get("X-Advice-Host-Secret","")):
+            recent.append(now)
+            _failed_hosts[peer] = recent
+            raise HTTPException(403, "Host access denied")
+        _failed_hosts.pop(peer, None)
 
 def _host_allowed(secret: str) -> bool:
     configured = os.getenv("ADVICE_HOST_SECRET", "")
@@ -194,8 +219,7 @@ def install(app):
 
     @app.get("/api/advice/host/bookings")
     def host_bookings(request: Request):
-        if not _host_allowed(request.headers.get("X-Advice-Host-Secret","")):
-            raise HTTPException(403, "Host access denied")
+        _require_host(request)
         ensure_schema()
         with get_db() as db:
             rows=db.execute("""SELECT reference,customer_email,topic,amount_kobo,created_at,
@@ -208,8 +232,7 @@ def install(app):
 
     @app.post("/api/advice/host/bookings/{reference}/accept")
     def host_accept(reference: str, request: Request):
-        if not _host_allowed(request.headers.get("X-Advice-Host-Secret","")):
-            raise HTTPException(403, "Host access denied")
+        _require_host(request)
         row = _booking(reference)
         if not _verify_payment(reference, row)["paid"]:
             raise HTTPException(409, "Payment not verified")
