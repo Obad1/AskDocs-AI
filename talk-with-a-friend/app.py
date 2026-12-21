@@ -27,6 +27,8 @@ app = FastAPI(title="Talk with a Friend", docs_url=None, redoc_url=None)
 app.mount("/assets", StaticFiles(directory=str(BASE / "static")), name="assets")
 from feedback import install as install_feedback
 install_feedback(app)
+from games import router as games_router
+app.include_router(games_router)
 from safety import install as install_safety, database_ready, persist_report, public_matching_enabled, storage_healthy
 install_safety(app)
 logger = logging.getLogger('talk.friend.safety')

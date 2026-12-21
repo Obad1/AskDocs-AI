@@ -50,7 +50,7 @@ def live_app():
 @pytest.fixture(scope="module")
 def chromium():
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+        browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"], executable_path=os.environ.get("TALK_TEST_CHROMIUM"))
         try:yield browser
         finally:browser.close()
 
@@ -110,7 +110,7 @@ def test_review_button_and_clean_no_payment_state(chromium, live_app, tmp_path):
         page.goto(live_app, wait_until="networkidle")
         page.locator("#booking-form").wait_for(state="hidden")
         assert page.locator("#advice-interest").is_visible()
-        page.locator("#open-review").click()
+        page.locator("#open-review-top").click()
         page.locator("#review-panel").wait_for(state="visible")
         page.locator("#review-rating").select_option("4")
         page.locator("#review-issue").select_option("layout")
@@ -133,6 +133,84 @@ def test_desktop_first_impression(chromium, live_app, tmp_path):
         page.goto(live_app, wait_until="networkidle")
         assert page.get_by_role("button", name="Meet a stranger").is_visible()
         assert page.locator("#home-availability").is_visible()
+        page.locator("#open-review").click()
+        page.locator("#review-panel").wait_for(state="visible")
+        page.keyboard.press("Escape")
+        page.locator("#review-panel").wait_for(state="hidden")
         page.screenshot(path=str(SCREENSHOTS / "home-desktop.png"), full_page=True)
     finally:
         page.close()
+
+
+def test_same_phone_pass_and_reveal(chromium, live_app):
+    page = chromium.new_page(viewport={"width":390, "height":844})
+    try:
+        page.goto(live_app)
+        page.get_by_role("button", name="Same phone").click()
+        page.get_by_role("button", name="Beach at sunrise").click()
+        page.get_by_text("Pass the phone to player 2.").wait_for()
+        assert "Beach at sunrise" not in page.locator("#pair-buttons").inner_text()
+        page.get_by_role("button", name="I’m player 2").click()
+        page.get_by_role("button", name="Live music at night").click()
+        assert "Beach at sunrise" not in page.locator("#pair-question").inner_text()
+        page.get_by_role("button", name="Reveal together").click()
+        page.get_by_text("1. Beach at sunrise · 2. Live music at night").wait_for()
+        page.get_by_role("button", name="Next round").click()
+        page.get_by_text("You can learn one skill overnight.").wait_for()
+    finally:
+        page.close()
+
+
+def test_private_invite_reveals_only_after_both_and_ends_for_both(chromium, live_app):
+    host = chromium.new_context(viewport={"width":390, "height":844})
+    guest = chromium.new_context(viewport={"width":1360, "height":900})
+    third = chromium.new_context()
+    try:
+        a, b, outsider = host.new_page(), guest.new_page(), third.new_page()
+        a.goto(live_app)
+        a.get_by_role("button", name="Invite by link").click()
+        a.get_by_role("button", name="Create a private game").click()
+        link = a.get_by_role("textbox", name="Private game invite link").input_value()
+        assert "/#game=" in link
+        b.goto(link)
+        b.get_by_role("button", name="Live music at night").click()
+        b.get_by_text("Your answer is locked").wait_for()
+        assert not b.get_by_text("Two different picks").is_visible()
+        assert "#game=" not in b.url
+        b.reload()
+        b.get_by_text("Your answer is locked").wait_for()
+
+        outsider.goto(link)
+        outsider.get_by_text("This invite is unavailable or already used.").wait_for()
+
+        a.get_by_role("button", name="Beach at sunrise").click()
+        for page in (a, b):
+            page.get_by_text("Two different picks").wait_for()
+            assert "Beach at sunrise" in page.locator("#game-remote-actions dl").inner_text()
+            assert "Live music at night" in page.locator("#game-remote-actions dl").inner_text()
+        a.get_by_role("button", name="Next round").click()
+        b.get_by_text("You can learn one skill overnight.").wait_for()
+        assert not b.get_by_text("Two different picks").is_visible()
+        b.get_by_role("button", name="End game for both").click()
+        b.get_by_text("Game ended for both players.").wait_for()
+        a.get_by_text("This game has ended or expired.", exact=False).wait_for()
+    finally:
+        host.close(); guest.close(); third.close()
+
+
+def test_invite_expiry_with_test_clock():
+    import games as game_state
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from unittest.mock import patch
+
+    app = FastAPI()
+    app.include_router(game_state.router)
+    with patch.object(game_state, "TTL", .05), TestClient(app) as client:
+        room = client.post("/api/games").json()
+        route = "/api/games/" + room["gameId"]
+        headers = {"Authorization": "Bearer " + room["token"]}
+        assert client.get(route, headers=headers).status_code == 200
+        time.sleep(.12)
+        assert client.get(route, headers=headers).status_code == 404
+        assert client.post(route + "/join", json={"code":room["code"]}).status_code == 404
