@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const state = { id:'', token:'', socket:null, matched:false, leaving:false, retry:0, pending:[], partnerPresent:false, everMatched:false, waitTimer:null, connectedOnce:false, reconnectTimer:null, exitTimer:null, chatStage:'home', reviewFocus:null };
-const hidden=(id,value)=>$(id).classList.toggle('hidden',value);
+const hidden=(id,value)=>$(id)?.classList.toggle('hidden',value);
 const put=(id,value)=>{$(id).textContent=String(value)};
 const notify=(message,bad=false)=>{put('#notice',message);hidden('#notice',!message);$('#notice').classList.toggle('info',!bad);$('#notice').setAttribute('role',bad?'alert':'status')};
 const updatePresence=(message,matched)=>{state.matched=matched;put('#presence-text',message);$('#message').disabled=!matched;$('#send').disabled=!matched;$('#next-stranger').disabled=!matched;$('#report-stranger').disabled=!matched;$('#prompt-hello').disabled=!matched;$('#message').placeholder=matched?'Say hello…':'Looking for someone new…'; if(matched)state.chatStage='matched';};
@@ -176,11 +176,12 @@ async function loadAdviceConfig(){
     }
     $('#pay-session').disabled=!data.open;
     hidden('#booking-form',!data.open);
+    if(data.open&&location.pathname!=='/host')$('.advice-section').hidden=false;
     hidden('#advice-interest',data.open);
     put('#booking-status',data.open
       ? 'Private advice only. Payment must be verified and your booking accepted before chatting.'
       : 'Bookings are not open yet. No payment will be taken.');
-  }catch{$('#pay-session').disabled=true;hidden('#booking-form',true);hidden('#advice-interest',false);put('#booking-status','Advice bookings are temporarily unavailable. The free stranger chat remains open.')}
+  }catch{$('#pay-session').disabled=true;hidden('#booking-form',true);hidden('#advice-interest',false);put('#booking-status','Advice bookings are temporarily unavailable.')}
 }
 $('#booking-form').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('#pay-session');if(button.disabled)return;
@@ -288,11 +289,14 @@ async function fetchHostBookings(){
     if(!(body.bookings||[]).length)target.textContent='No paid bookings yet.';
   }catch(error){put('#host-bookings',error.message)}
 }
-$('#host-refresh').addEventListener('click',fetchHostBookings);
+
 if(location.pathname==='/host'){
+  if(!$('#host-panel'))$('main').insertAdjacentHTML('beforeend',"<section id=\"host-panel\" class=\"host-panel hidden\"><div class=\"eyebrow\">PRIVATE · ADVICE HOST PORTAL</div><h2>Booking dashboard</h2><p>Host credentials are required. Only paid bookings verified against Paystack can be accepted.</p><label for=\"host-secret\">Host access key</label><input id=\"host-secret\" type=\"password\" autocomplete=\"off\" placeholder=\"Private host secret\"><button id=\"host-refresh\" class=\"secondary-button\" type=\"button\">Load bookings</button><div id=\"host-bookings\" class=\"host-bookings\" role=\"status\"></div></section>");
+  $('#host-refresh').addEventListener('click',fetchHostBookings);
   hidden('#hero',true);hidden('#reassurance',true);hidden('#host-panel',false);
 }
 if(returnedReference&&/^ADVICE_[A-Za-z0-9]{24}$/.test(returnedReference)){
+  $('.advice-section').hidden=false;
   hidden('#customer-booking',false);
   const token=sessionStorage.getItem(bookingKey(returnedReference));
   if(token){
