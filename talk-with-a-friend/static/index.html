@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#10162b">
 <meta name="description" content="A two-player question game for adults. Take turns, pass the phone and compare answers.">
 <title>Talk with a Friend · Play together</title>
-<link rel="stylesheet" href="/assets/style.css"><script src="/assets/app.js?v=21a" defer></script><script src="/assets/invite-game.js" defer></script>
+<link rel="stylesheet" href="/assets/style.css"><script src="/assets/app.js?v=supervised1" defer></script><script src="/assets/invite-game.js" defer></script>
 </head>
 <body>
 <div class="ambient ambient-a" aria-hidden="true"></div><div class="ambient ambient-b" aria-hidden="true"></div>
@@ -18,10 +18,11 @@
 <h1>Two friends.<br><em>One question.</em></h1>
 <p class="subhead">Pass one phone or invite a friend by link. Compare answers after you both pick. For adults 18+.</p><a href="#together" class="primary-button">Play together ↓</a>
 <div class="start-card" id="join">
+<div id="check-panel" hidden><p>For supervised chat, show a moderator proof of age in person. Never send ID photos, names or dates of birth in chat.</p><button type="button" class="secondary-button" id="request-check">Get adult check code</button><p role="status" id="check-code"></p></div>
 <label class="check-row"><input type="checkbox" id="adult-confirmed"> <span>I confirm I am at least 18 years old.</span></label>
 <label class="check-row"><input type="checkbox" id="rules-accepted"><span>I agree to be respectful, not share private details, and use skip/report for unsafe behaviour.</span></label>
 <button class="primary-button" id="find-stranger" type="button" disabled>Meet a stranger <span aria-hidden="true">↗</span></button>
-<p class="card-note">Stranger chat requires moderation and age safeguards before it can open.</p><p id="home-availability" class="live-availability" role="status">Checking chat availability… You can play together while you wait.</p>
+<p class="card-note">Supervised pilot only. An in-person adult check and a moderator on duty are required for stranger chat.</p><p id="home-availability" class="live-availability" role="status">Checking chat availability… You can play together while you wait.</p>
 </div>
 </div>
 <section id="together" class="pair-shell" aria-label="Conversation games">
