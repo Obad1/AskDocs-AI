@@ -63,14 +63,14 @@ export const PDFViewer = forwardRef<PdfViewerHandle, Props>(
     // survives the extraction round-trip, scroll straight to the matching line).
     const { focusRequest, requestDocFocus } = useWorkspace();
     const pendingFocusRef = useRef<{ page: number; text?: string } | null>(null);
-    const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+    const norm = useCallback((s: string) => s.replace(/\s+/g, " ").trim().toLowerCase(), []);
 
     const applyFocus = useCallback(() => {
       const f = pendingFocusRef.current;
       if (!f) return;
       pendingFocusRef.current = null;
       let jumped = false;
-      if (f.text) {
+      if (f.text && !pageRefs.current.some(p => p.page === f.page && p.el)) {
         const target = norm(f.text);
         const match = pageRefs.current.find((p) => {
           const t = p.el?.textContent;
@@ -178,15 +178,19 @@ export const PDFViewer = forwardRef<PdfViewerHandle, Props>(
         let pageNum = 1;
         for (let i = 0; i < parts.length; i++) {
           const seg = parts[i];
-          if (/^\d+$/.test(seg)) {
+          if (i === 0 && parts.length > 1 && !seg.trim()) continue;
+          if (i % 2 === 1) {
             pageNum = parseInt(seg, 10);
             continue;
           }
           const pageDiv = document.createElement("div");
           pageDiv.setAttribute("data-page", String(pageNum));
           pageDiv.className =
-            "relative mb-4 mx-auto max-w-3xl whitespace-pre-wrap p-4 font-mono text-sm text-[var(--fg)] bg-white shadow";
-          pageDiv.textContent = seg.trim() || "(empty page)";
+            "relative mb-4 mx-auto max-w-3xl whitespace-pre-wrap p-4 text-base leading-relaxed text-[var(--paper-fg)] bg-[var(--paper)] break-words shadow";
+          const label = document.createElement("strong");
+          label.className = "mb-3 block text-xs tracking-wide";
+          label.textContent = parts.length > 1 ? "Page " + pageNum : "Document";
+          pageDiv.append(label, document.createTextNode(seg.trim() || "(empty page)"));
           container!.appendChild(pageDiv);
           setPageEl(pageNum, pageDiv);
           pageNum++;

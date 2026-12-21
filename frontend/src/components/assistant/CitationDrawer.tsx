@@ -20,8 +20,8 @@ function HighlightableChunk({ chunk }: { chunk: RetrievedChunk }) {
 
   return (
     <div className="rounded-md border border-[var(--border)] p-3">
-      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
-        <span className="font-mono">{chunk.docId}</span>
+      <div className="mb-1 flex flex-wrap items-center gap-2 break-words text-xs text-[var(--fg-muted)]">
+        <span className="font-mono break-all">{chunk.docId}</span>
         {chunk.page != null && <span>· Page {chunk.page}</span>}
         <span>· Match {cosineToPct(chunk.score)}%</span>
         <button
@@ -81,7 +81,7 @@ export function CitationDrawer({
   return (
     <div data-tour="citations" className="rounded-lg border border-[var(--border)]">
       <button
-        className="flex w-full items-center justify-between px-3 py-2 text-sm font-medium"
+        className="flex w-full flex-wrap items-center justify-between px-3 py-2 text-sm font-medium"
         onClick={() => setOpen((v) => !v)}
       >
         <span>

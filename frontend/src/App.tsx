@@ -231,11 +231,94 @@ const LEFT_TABS: { id: LeftTab; label: string }[] = [
 // ---------------------------------------------------------------------------
 // Main shell
 // ---------------------------------------------------------------------------
+import lagosPhoto from "./lagosPhoto";
+import { useIngest } from "./lib/parsing/ingestClient";
+
+function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
+  const ingest = useIngest();
+  const input = React.useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
+  const [over, setOver] = useState(false);
+  async function read(file?: File) {
+    if (!file || busy) return;
+    if (!/\.(pdf|docx|pptx|epub|txt|md)$/i.test(file.name)) {
+      setError("Choose a PDF, Word document, PowerPoint, EPUB, TXT or Markdown file.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setProgress("Opening " + file.name);
+    try {
+      await ingest(file, p => setProgress(p.message || p.stage));
+      enter();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read this file. Try a different document.");
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
+  return <div className="ad-start" onDragOver={e=>{e.preventDefault();setOver(true)}}
+    onDragLeave={e=>{if(!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(false)}}
+    onDrop={e=>{e.preventDefault();setOver(false);void read(e.dataTransfer.files[0])}}>
+    <div className="ad-wrap">
+      <header>
+        <div className="ad-logo"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#134f43"/>
+          <path d="M9 11q7-1 11 3 4-4 11-3v17q-6-1-11 3-5-4-11-3Z" fill="#eeffcb"/>
+          <path d="M20 14v17" stroke="#134f43" strokeWidth="2"/></svg>AskDocs</div>
+        <button disabled={busy} onClick={enter}>Open workspace <span aria-hidden="true">↗</span></button>
+      </header>
+      <main>
+        <section className="ad-intro">
+          <div className="ad-label">YOUR PRIVATE STUDY SPACE</div>
+          <h1>Your notes,<br/><em>in conversation.</em></h1>
+          <p>Open a document, ask a question and jump straight to the passage that supports the answer.</p>
+          <input hidden ref={input} type="file" accept=".pdf,.docx,.pptx,.epub,.txt,.md" onChange={e=>{void read(e.target.files?.[0]);e.target.value=""}}/>
+          <div className="ad-actions">
+            <button disabled={busy} className="ad-add" onClick={()=>input.current?.click()}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></svg>
+              {busy?"Reading…":over?"Drop your file":"Add a document"}
+            </button>
+            <button disabled={busy} onClick={()=>void read(new File(["<<<PAGE 1>>>\nStudy group handout\nRegistration closes on 15 March 2027. Bring your university ID to the workshop.\n<<<PAGE 2>>>\nThe database workshop takes place in Room B214. Bring a laptop for the group exercise."],"Workshop sample.txt",{type:"text/plain"}))}>Try a sample</button>
+            <button disabled={busy} onClick={tour}>Take a tour →</button>
+          </div>
+          <div role="status" className="ad-formats">{progress || "PDF · DOCX · PPTX · EPUB · TXT · MD"}</div>
+          <div className="ad-formats">Try asking “When does registration close?”</div>
+          <div className="ad-formats">Search starts with source quotes. Optional browser AI downloads about 100 MB. Scans may take longer. Clearing browser data removes your library. Open the workspace to restore a text backup.</div>
+          {error && <div role="alert">{error}</div>}
+        </section>
+        <figure>
+          <img src={lagosPhoto} alt="Two people reviewing a computer screen together in Lagos"/>
+          <figcaption>Lagos, Nigeria &nbsp; / &nbsp; Photo by Desola Lanre-Ologun</figcaption>
+        </figure>
+      </main>
+      <section className="ad-guide" aria-label="Using AskDocs">
+        <article><small>01</small><div><h2>Read on your device</h2><p>Your library is saved in this browser. No account needed.</p></div></article>
+        <article><small>02</small><div><h2>Check the source</h2><p>Open the passages behind an answer and read them in context.</p></div></article>
+        <article><small>03</small><div><h2>Practise what you read</h2><p>Switch to Quiz or Cards to test what you remember.</p></div></article>
+      </section>
+    </div>
+  </div>;
+}
+
 function Shell() {
   const { ws, setZenMode, activeDocId, setActiveDocId, focusRequest } = useWorkspace();
 
   const [leftTab, setLeftTab] = useState<LeftTab>("document");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const [asking, setAsking] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const touch = React.useRef<[number,number] | null>(null);
+  const changePane = (tab: LeftTab | "ask") => {
+    setToolsOpen(false);
+    setSidebarOpen(false);
+    setAsking(tab === "ask");
+    if (tab !== "ask") setLeftTab(tab);
+  };
+  const [entered, setEntered] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [modals, setModals] = useState({
@@ -255,6 +338,7 @@ function Shell() {
 
   // Opening a document from the sidebar/Matrix/Graph jumps to Document tab.
   const openDocument = (id: string) => {
+    setAsking(false);
     setActiveDocId(id);
     setLeftTab("document");
     if (window.innerWidth < 1024) setSidebarOpen(false);
@@ -269,6 +353,8 @@ function Shell() {
   // PDFViewer listens for the transient focusRequest to scroll to the page.
   useEffect(() => {
     if (focusRequest) {
+      setAsking(false);
+      setToolsOpen(false);
       setActiveDocId(focusRequest.docId);
       setLeftTab("document");
     }
@@ -329,32 +415,15 @@ function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [ws.zen_mode_enabled, setZenMode]);
 
-  // Zero-setup onboarding: show a short tour on the first visit only (no login
-  // required), never the demo repeatedly. Persisted so it can't nag again.
-  useEffect(() => {
-    let onboarded = false;
-    try {
-      onboarded = localStorage.getItem("askdocs.onboarded") === "1";
-    } catch {
-      /* ignore */
-    }
-    if (!onboarded) {
-      open("tour");
-      try {
-        localStorage.setItem("askdocs.onboarded", "1");
-      } catch {
-        /* ignore */
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Tour steps spotlight the sidebar (+ Add) and the audio strip — open the
   // sidebar first so the spotlight can find its anchors.
   useEffect(() => {
     if (modals.tour) setSidebarOpen(true);
   }, [modals.tour]);
 
+  if (!entered && !Object.keys(ws.documents).length && !modals.tour && !ws.zen_mode_enabled) {
+    return <Welcome enter={() => setEntered(true)} tour={() => {setEntered(true);open("tour")}} />;
+  }
   const leftPane = (
     <div className="flex h-full flex-col bg-[var(--bg)]">
       <nav
@@ -445,9 +514,10 @@ function Shell() {
   );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden">
+    <div data-panel={asking ? "ask" : "read"} className="ad-work flex h-screen w-screen flex-col overflow-hidden">
       {!ws.zen_mode_enabled && (
         <TopNavigation
+          onHome={() => setEntered(false)}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
         />
@@ -467,7 +537,22 @@ function Shell() {
           />
         )}
 
-        <main className="min-h-0 min-w-0 flex-1">
+        <main className="min-h-0 min-w-0 flex-1"
+          onTouchStart={e=>{
+            touch.current=null;
+            if(window.innerWidth>820 || e.touches.length!==1 || ws.zen_mode_enabled ||
+               (e.target as Element).closest("input,button,textarea,select,nav,canvas,[data-tour=audio]")) return;
+            const t=e.touches[0];
+            touch.current=[t.clientX,t.clientY];
+          }}
+          onTouchEnd={e=>{
+            const start=touch.current;
+            touch.current=null;
+            if(!start || window.getSelection()?.toString()) return;
+            const t=e.changedTouches[0], dx=t.clientX-start[0];
+            if(Math.abs(dx)<80 || Math.abs(dx)<2*Math.abs(t.clientY-start[1])) return;
+            changePane(dx<0?"ask":"document");
+          }}>
           {ws.zen_mode_enabled ? (
             <div className="h-full">
               {leftTab === "document" ? (
@@ -479,9 +564,35 @@ function Shell() {
               )}
             </div>
           ) : (
-            <WorkspaceSplitter left={leftPane} right={rightPane} initial={65} />
+            <WorkspaceSplitter left={leftPane} right={rightPane} initial={58} />
           )}
         </main>
+        {!ws.zen_mode_enabled && !sidebarOpen && !modals.tour && <>
+          {toolsOpen && <div className="ad-tools">
+            <button className="ad-shade" aria-label="Dismiss study tools" onClick={()=>setToolsOpen(false)}/>
+            <section aria-label="Study tools">
+              <h2>Study tools</h2>
+              {LEFT_TABS.slice(1).map(t=><button key={t.id} onClick={()=>changePane(t.id)}>{t.label} ↗</button>)}
+            </section>
+          </div>}
+          <nav className="ad-dock" aria-label="Mobile workspace">
+            {[
+              ["Library","M4 4h4v16H4zM11 4v16M15 5l5 14"],
+              ["Read","M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"],
+              ["Ask","M5 4h14q2 0 2 2v9q0 2-2 2h-8l-6 4v-4q-2 0-2-2V6q0-2 2-2M7 9h10M7 13h6"],
+              ["Tools","M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"]
+            ].map(([label,path],i)=><button key={label}
+              aria-pressed={i===1?!asking&&leftTab==="document"&&!toolsOpen:i===2?asking&&!toolsOpen:i===3&&(toolsOpen||(!asking&&leftTab!=="document"))}
+              onClick={()=>{
+                if(i===0){setToolsOpen(false);setSidebarOpen(true)}
+                else if(i===3)setToolsOpen(v=>!v);
+                else changePane(i===2?"ask":"document");
+              }}>
+              <svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={toolsOpen&&i===3?"M5 5l14 14M5 19L19 5":path}/></svg>
+              {label}
+            </button>)}
+          </nav>
+        </>}
       </div>
 
       {ws.zen_mode_enabled && (
@@ -492,54 +603,54 @@ function Shell() {
       )}
 
       {/* ---- Modals ---- */}
-      <Safe name="HardwareBenchmarkModal" overlay>
+      {modals.benchmark && (<Safe name="HardwareBenchmarkModal" overlay>
         <HardwareBenchmarkModal
           open={modals.benchmark}
           onClose={() => close("benchmark")}
         />
-      </Safe>
-      <Safe name="ProductTour" overlay>
+      </Safe>)}
+      {modals.tour && (<Safe name="ProductTour" overlay>
         <ProductTour
           open={modals.tour}
           onClose={() => close("tour")}
           onOpenDemo={() => open("demo")}
         />
-      </Safe>
-      <Safe name="InteractiveDemoModal" overlay>
+      </Safe>)}
+      {modals.demo && (<Safe name="InteractiveDemoModal" overlay>
         <InteractiveDemoModal open={modals.demo} onClose={() => close("demo")} />
-      </Safe>
+      </Safe>)}
 
-      <Safe name="TextCleanerModal" overlay>
+      {modals.textCleaner && (<Safe name="TextCleanerModal" overlay>
         <TextCleanerModal
           open={modals.textCleaner}
           onClose={() => close("textCleaner")}
         />
-      </Safe>
-      <Safe name="SharedWorkspaceModal" overlay>
+      </Safe>)}
+      {modals.share && (<Safe name="SharedWorkspaceModal" overlay>
         <SharedWorkspaceModal
           open={modals.share}
           onClose={() => close("share")}
         />
-      </Safe>
-      <Safe name="SocialCardExporter" overlay>
+      </Safe>)}
+      {modals.social && (<Safe name="SocialCardExporter" overlay>
         <SocialCardExporter
           open={modals.social}
           onClose={() => close("social")}
         />
-      </Safe>
-      <Safe name="EmbedWidgetGenerator" overlay>
+      </Safe>)}
+      {modals.embed && (<Safe name="EmbedWidgetGenerator" overlay>
         <EmbedWidgetGenerator
           open={modals.embed}
           onClose={() => close("embed")}
         />
-      </Safe>
+      </Safe>)}
 
-      <Safe name="SettingsDrawer" overlay>
+      {settingsOpen && (<Safe name="SettingsDrawer" overlay>
         <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      </Safe>
-      <Safe name="SummaryDrawer" overlay>
+      </Safe>)}
+      {summaryOpen && (<Safe name="SummaryDrawer" overlay>
         <SummaryDrawer open={summaryOpen} onClose={() => setSummaryOpen(false)} />
-      </Safe>
+      </Safe>)}
     </div>
   );
 }

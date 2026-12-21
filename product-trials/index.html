@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Biz Assist | Orders</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(1100px,92%);background:#f7f6ef;color:#142d2d;font:17px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #ccd4c9}strong{letter-spacing:.12em}nav a,button{font:600 15px system-ui;cursor:pointer;color:#15564b;padding:12px 16px;text-decoration:none;border:1px solid #bfd1c9;border-radius:30px;background:white}nav [aria-current=true],button:first-child{background:#105649;color:white}button:hover,nav a:hover{box-shadow:0 0 0 3px #89c3ac}h1{font:normal clamp(40px,6vw,76px)/1.04 Georgia;letter-spacing:-.045em;margin:16px 0;max-width:870px}h2{font:normal 28px Georgia;margin:0 0 16px}p{max-width:720px}small{display:block;font:600 12px system-ui;text-transform:uppercase;letter-spacing:.13em;color:#246254;margin-top:40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}article{min-width:0;padding:clamp(16px,3vw,34px);border-radius:22px;background:white;border:1px solid #d9ded5}article+article{background:#e1efe5}label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}input:not([type=checkbox]),textarea,select{display:block;font:16px/1.5 system-ui;width:100%;padding:12px;background:#fff;border:1px solid #9caea6;color:inherit;border-radius:10px;margin-bottom:14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#105649;width:18px;height:18px;vertical-align:middle}footer,.hint{color:#435c58;font-size:14px}footer{padding:16px 0 36px;border-top:1px solid #ccd4c9}#result{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#105649}@media(max-width:720px){.grid{grid-template-columns:1fr}nav{gap:5px}nav a{padding:10px;font-size:14px}}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{background:#eff2fa;color:#162449;max-width:1050px;padding-bottom:95px}
+header{border-color:#d1d8ed}header strong{font-size:23px;letter-spacing:-1px}.logo{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:15px;background:#3049ee;color:white;transform:rotate(-7deg);margin-right:5px}
+small{color:#374dc4}h1{font:bold clamp(36px,5.2vw,64px)/1.04 system-ui;letter-spacing:-.065em;max-width:none}em{font:italic 1.14em Georgia;color:#3049ee}
+nav{background:#162449;padding:6px;border-radius:32px;box-shadow:0 7px 22px #13285722}
+nav a,nav [aria-current=true]{background:none;color:white;border:none}
+nav b{background:#e1fc85;color:#162449;border-radius:1em;padding:2px 8px}
+h2{font:650 21px system-ui;letter-spacing:-.04em}
+article,article+article{background:white;border:1px solid #dbe2f3;box-shadow:0 12px 38px #16244908}
+#review{background:#192856;color:white}#review .hint,#review a{color:#d5ddff}
+#reply{background:#f2f7ff;color:#162449;border:0;padding:20px;border-radius:18px 18px 3px 18px}
+button:first-child{background:#3049ee}button{transition:transform .2s}button:active{transform:scale(.95)}
+button:disabled{opacity:.5;cursor:not-allowed}
+#wa,#copy{background:#e1fc85;color:#122049}#followups p{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dae1f2;padding:10px 0;gap:8px;max-width:none}
+#followups button{background:#e5eaff;color:#24368f}
+#tasks label,#followups p,#notice:not(:empty){animation:arrive .25s ease-out}
+input[type=checkbox]{accent-color:#3049ee}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:720px){nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;z-index:4}nav a{padding:12px 16px}header{padding:16px 0}small{margin-top:24px}.grid{gap:12px}article{padding:21px}#followups p{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,.45fr);gap:16px;margin:28px 0}
+.workspace article+article{background:white}
+.stage{margin-top:18px}
+.stage-tag{font-size:12px;font-weight:750;letter-spacing:.12em;color:#374dc4;text-transform:uppercase;margin:0 0 8px}
+#reviewSummary,.checks{margin:0 0 16px;padding:12px 16px;border:1px solid #dbe2f3;border-radius:14px;overflow-wrap:anywhere}
+.checks legend{font-weight:700;padding:0 5px}.checks label{display:flex;align-items:flex-start;gap:9px;margin:10px 0}.checks input{flex:none}
+#notice,#inputNotice,#feedbackStatus,#caseMsg{min-height:1.5em}
+.primary,.row .primary{background:#3049ee;color:white;border-color:#3049ee}
+.row .quiet{background:white;color:#24368f}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex="-1"]:focus-visible{outline:3px solid #374dc4;outline-offset:3px}
+#reply,#reviewReply{line-height:1.55;white-space:pre-wrap;background:#f2f7ff;color:#162449;padding:16px;border:1px solid #bdc9e1;border-radius:12px}
+#reviewReason{margin:0 0 12px}
+aside article{margin:0 0 16px}.feedbackActions{margin-top:8px}.feedbackActions button{font-size:14px}
+@media(max-width:760px){.workspace{grid-template-columns:minmax(0,1fr)}#actions button{flex:1 1 145px}}
+#shop{flex:1;min-width:120px;margin:0}#importCases[hidden]{display:none}.ticket{padding:15px 0;border-bottom:1px solid #dae1f2}.ticket .row{margin-top:10px}.late{color:#a33015;font-weight:bold}#due{min-width:0;max-width:100%}</style></head>
+
+<body><header><strong><span class="logo" aria-hidden="true">B</span> Biz Assist</strong><nav aria-label="Workspace"><a id="draftNav" href="#biz">Draft a reply</a><a href="#cases">Follow-ups <b id="total">0</b></a></nav></header>
+<main><section id="biz"><small>Merchant workspace</small>
+<h1>From complaint to <em>reply.</em></h1>
+<p>Paste a customer message, draft a response, then review it here before opening WhatsApp.</p>
+<div class="workspace">
+<article>
+<section class="stage" id="inputStage" aria-labelledby="inputTitle">
+<p class="stage-tag">1 of 3</p><h2 id="inputTitle">Draft a reply</h2>
+<label for="shop">Shop on this device</label><div class="row"><select id="shop"></select><button id="newShop" type="button">+ Add shop</button></div>
+<p class="hint">Separate lists on this browser. Anyone with access can switch shops. Check the sending account in WhatsApp. Account linking is pending.</p>
+<label for="orderCode">Order code</label><input id="orderCode" maxlength="24" placeholder="e.g. ORD-24">
+<label for="tone">Reply style</label><select id="tone"><option>Friendly</option><option>Formal</option><option>Nigerian Pidgin</option></select>
+<label for="customer">Customer message</label><textarea id="customer" rows="4" maxlength="1800" required aria-describedby="messageHint" placeholder="e.g. I paid for two packs of rice but only got one."></textarea>
+<p class="hint" id="messageHint">Leave out names, phone numbers and payment details. Your message stays in this tab and is not copied into the draft.</p>
+<label for="issue">Issue type <span class="hint">(optional)</span></label>
+<select id="issue"><option value="auto">Use the customer message</option><option value="missing">Missing item</option><option value="wrong">Wrong item</option><option value="late">Late delivery</option><option value="damage">Damaged item</option><option value="refund">Refund request</option><option value="paid">Paid but order not received</option><option value="cancel">Cancellation</option><option value="price">Price dispute</option><option value="other">Other</option></select>
+<details><summary>Add order or shop details (optional)</summary>
+<label for="item">Item or order context</label><input id="item" maxlength="100" placeholder="e.g. second pack of rice">
+<label for="time">When can you follow up?</label><input id="time" maxlength="45" placeholder="e.g. 4 pm today">
+<label for="policy">Relevant shop policy</label><textarea id="policy" rows="2" maxlength="360" placeholder="e.g. Replace damaged goods within 24 hours after verification."></textarea><p class="hint">Shown privately during review, never added to your reply automatically.</p>
+</details>
+<div class="row"><button id="draft" class="primary" type="button">Create draft</button><button id="continueDraft" class="quiet" type="button" hidden>Keep my edits</button></div>
+<p role="status" id="inputNotice" class="hint"></p>
+</section>
+<section class="stage" id="draftStage" hidden aria-labelledby="draftTitle">
+<p class="stage-tag">2 of 3</p><h2 id="draftTitle">Edit your draft</h2>
+<label for="reply">Customer reply</label><textarea id="reply" rows="7" maxlength="3000"></textarea>
+<p class="hint">Change the wording freely. No refund, replacement or delivery outcome is promised by the suggested draft.</p>
+<div class="row"><button id="goReview" class="primary" type="button">Review reply</button><button id="editDetails" class="quiet" type="button">Back to details</button></div>
+<p role="status" class="hint" id="editNotice"></p>
+</section>
+<section class="stage" id="reviewStage" hidden aria-labelledby="reviewTitle">
+<p class="stage-tag">3 of 3</p><h2 id="reviewTitle" tabindex="-1">Review reply</h2>
+<p class="hint" id="reviewReason">Biz Assist hasn’t checked your shop or opened your WhatsApp inbox. Confirm the facts yourself.</p>
+<p class="hint" id="reviewSummary"></p>
+<label for="reviewReply">Exact message to share</label><textarea id="reviewReply" rows="6" readonly></textarea>
+<fieldset class="checks"><legend>Before you share</legend>
+<label><input id="checkOrder" type="checkbox"> I checked the order facts or left out anything I couldn’t verify.</label>
+<label><input id="checkPromise" type="checkbox"> I checked the timing and any promise against what my shop can actually do.</label>
+</fieldset>
+<div class="row" id="actions"><button id="copy" type="button" disabled>Copy reply</button><button id="wa" type="button" disabled>Open WhatsApp ↗</button><button id="backToDraft" class="quiet" type="button">Back to edit</button></div>
+<p role="status" id="notice" class="hint"></p>
+<p class="hint">Opening WhatsApp passes the reviewed reply in a link that can appear in browser history. You choose the recipient and press Send in WhatsApp.</p>
+</section>
+</article>
+<aside><article aria-labelledby="flowTitle"><h2 id="flowTitle">You stay in control</h2><p class="hint">Draft → review → share. Nothing is sent automatically, and no WhatsApp connection is needed to draft a reply.</p></article>
+<article aria-labelledby="feedbackTitle"><h2 id="feedbackTitle">How did the draft work?</h2><p class="hint">Save quick feedback on this device. It does not include your customer message or reply and isn’t sent anywhere.</p>
+<div class="row feedbackActions" aria-label="Draft feedback"><button id="helpful" class="quiet" type="button" aria-pressed="false">Helpful</button><button id="needsWork" class="quiet" type="button" aria-pressed="false">Needs work</button></div>
+<p id="feedbackStatus" role="status" class="hint"></p></article></aside>
+</div>
+<article id="cases" style="margin-bottom:24px;overflow-wrap:anywhere">
+<h2>Follow-ups</h2><p class="hint"><span id="shopName"></span> · Private to this browser. Import a reminder into your calendar for alerts. Only the order code goes into the reminder.</p>
+<label for="due">Reminder date and time (local)</label><input id="due" type="datetime-local"><label for="alias">Customer nickname (optional, saved locally)</label><input id="alias" maxlength="36"><div class="row"><button id="saveCase" class="primary" type="button" disabled>Save follow-up</button></div>
+<p role="status" id="caseMsg"></p><div id="followups"></div><details><summary id="archive">Resolved</summary><div id="closed"></div></details><div class="row"><button id="backup">Back up shop</button><button id="restore">Restore cases</button><input hidden type="file" id="importCases" accept=".json"></div><p class="hint">Backups include nicknames and order details in plain text. Store privately. Restoring skips existing order codes.</p></article></section>
+</main>
+<footer>Built in Lagos by Avamale Moses · No automatic sending or inbox access. Follow-ups and feedback stay in this browser until cleared.</footer>
+<script>
+const byId = id => document.getElementById(id);
+const issues = {
+  missing:['Missing item','check the packing list against your order'],
+  wrong:['Wrong item','compare the item sent with your order'],
+  late:['Late delivery','check the delivery status'],
+  damage:['Damaged item','review what arrived and check what options are available'],
+  refund:['Refund request','check the order and review the refund options'],
+  paid:['Paid but order not received','check the order and confirm the payment and delivery status'],
+  cancel:['Cancellation','check whether the order can still be cancelled'],
+  price:['Price dispute','compare the amount charged with the price agreed for the order'],
+  other:['Other','look into this and confirm what we can do next']
+};
+function inferredIssue(message){
+  if(/\b(damaged|broken|cracked|leaking|spoiled)\b/i.test(message)) return 'damage';
+  if(/\b(refund|money back)\b/i.test(message)) return 'refund';
+  if(/\b(cancel|cancellation)\b/i.test(message)) return 'cancel';
+  if(/\b(wrong item|wrong order|wrong size|wrong colour|wrong color|different item)\b/i.test(message)) return 'wrong';
+  if(/\b(price|overcharged|charged extra|charged twice)\b/i.test(message)) return 'price';
+  if(/\b(paid|payment)\b/i.test(message)&&/\b(nothing arrived|not received|never arrived|no delivery|did not arrive|no order)\b/i.test(message)) return 'paid';
+  if(/\b(missing|left out|short one|only got one|only received one|only got 1|only received 1)\b/i.test(message)) return 'missing';
+  if(/\b(late|delay(?:ed)?|still waiting|not arrived|hasn.t arrived)\b/i.test(message)) return 'late';
+  return 'other';
+}
+const customer = byId('customer'), reply = byId('reply'), notice = byId('notice');
+let snapshot = null, edited = false;
+function getDetails(){
+  const message = customer.value.trim();
+  const choice = byId('issue').value;
+  return {message, category: choice === 'auto' ? inferredIssue(message) : choice, item:byId('item').value.trim(), time:byId('time').value.trim(), policy:byId('policy').value.trim()};
+}
+function showStage(target, focus){
+  for(const id of ['inputStage','draftStage','reviewStage']) byId(id).hidden = id !== target;
+  const el = byId(focus);
+  el.focus({preventScroll:true});
+  el.scrollIntoView({block:'nearest'});
+}
+function refreshButtons(){
+  const reviewed = !byId('reviewStage').hidden && byId('checkOrder').checked && byId('checkPromise').checked && reply.value.trim();
+  byId('copy').disabled = !reviewed;
+  byId('wa').disabled = !reviewed;
+}
+function clearReview(){
+  byId('checkOrder').checked=false;byId('checkPromise').checked=false;
+  notice.textContent='';
+  refreshButtons();
+}
+function startDraft(keep){
+  const values=getDetails();
+  if(!values.message){byId('inputNotice').textContent='Paste or type the customer’s message first.';customer.focus();return;}
+  if(!keep && snapshot && edited && !window.confirm('Replace your edited reply with a new draft? Choose Cancel to keep your edits.')) return;
+  snapshot=values;
+  if(!keep){
+    const action=issues[values.category][1];
+    reply.value='Hi, thanks for letting us know. I’m sorry about the trouble. I’ll '+action+(values.time?' and update you by '+values.time+'.':'. I’ll get back to you once I’ve checked.');
+    if(byId('tone').selectedIndex===1)reply.value='Thank you for bringing this to our attention. I apologise for the inconvenience. I will '+action+(values.time?' and provide an update by '+values.time+'.':'. I will follow up after reviewing the details.');
+    if(byId('tone').selectedIndex===2){
+      const actions={missing:'check wetin dem pack',wrong:'compare wetin you order with wetin dem send',late:'check where your delivery dey',damage:'check wetin happen to the item',refund:'check how the refund fit work',paid:'check the payment and delivery',cancel:'check if we still fit cancel the order',price:'check the price we agree on',other:'check wetin happen'};
+      reply.value='Thanks for letting us know. No vex for the wahala. I go '+actions[values.category]+(values.time?' and get back to you by '+values.time+'.':'. I go update you once I confirm.');
+    }
+    edited=false;
+  }
+  byId('saveCase').disabled=false;
+  byId('editNotice').textContent='';
+  showStage('draftStage','reply');
+  clearReview();
+}
+byId('draft').onclick=()=>startDraft(false);
+byId('continueDraft').onclick=()=>startDraft(true);
+function returnToDetails(){
+  byId('continueDraft').hidden=!snapshot;
+  byId('inputNotice').textContent='Your draft is kept. Choose Keep my edits to continue with the updated details.';
+  showStage('inputStage','customer');
+  clearReview();
+}
+byId('editDetails').onclick=returnToDetails;
+byId('draftNav').onclick=e=>{if(byId('inputStage').hidden){e.preventDefault();returnToDetails();}};
+reply.oninput=()=>{edited=true;byId('editNotice').textContent='';clearReview();};
+byId('goReview').onclick=()=>{
+  if(!reply.value.trim()){byId('editNotice').textContent='Write a reply first.';reply.focus();return;}
+  const {category,item,time,policy}=snapshot;
+  byId('reviewSummary').textContent='Issue: '+issues[category][0]+(item?' · Order context: '+item:'')+(time?' · Follow-up: '+time:'')+(policy?' · Shop policy: '+policy:'');
+  byId('reviewReply').value=reply.value;
+  showStage('reviewStage','reviewTitle');clearReview();
+};
+byId('backToDraft').onclick=()=>{showStage('draftStage','reply');clearReview();};
+for(const id of ['checkOrder','checkPromise']) byId(id).onchange=refreshButtons;
+byId('wa').onclick=()=>{
+  if(byId('wa').disabled||!reply.value.trim()) return;
+  if(reply.value.trim().length>1500){notice.textContent='Use Copy reply for a longer message.';return;}
+  const link=document.createElement('a');
+  link.target='_blank';link.rel='noopener noreferrer';link.href='https://wa.me/?text='+encodeURIComponent(reply.value.trim());
+  link.click();
+  notice.textContent='Choose the recipient and send in WhatsApp. If it did not open, use Copy reply.';
+};
+byId('copy').onclick=async()=>{
+  if(byId('copy').disabled||!reply.value.trim()) return;
+  try{await navigator.clipboard.writeText(reply.value);notice.textContent='Copied. Paste into WhatsApp when ready.'}
+  catch{byId('reviewReply').focus();byId('reviewReply').select();notice.textContent='Use your device’s Copy command to copy the selected reply.'}
+};
+for(const id of ['helpful','needsWork']) byId(id).onclick=()=>{
+  try{
+    localStorage.setItem('biz-assist.feedback.v1',JSON.stringify({rating:id}));
+    for(const key of ['helpful','needsWork']) byId(key).setAttribute('aria-pressed',String(key===id));
+    byId('feedbackStatus').textContent='Feedback saved on this device. Nothing was sent.';
+  }catch{byId('feedbackStatus').textContent='Browser storage is unavailable. Feedback was not saved.';}
+};
+try{
+  const saved=JSON.parse(localStorage.getItem('biz-assist.feedback.v1')||'null');
+  if(saved && (saved.rating==='helpful'||saved.rating==='needsWork')) byId(saved.rating).setAttribute('aria-pressed','true');
+}catch{}
+const prefix='biz-assist.followups.v1', shopsKey='biz.shops.v1', msg=byId('caseMsg'),shop=byId('shop');
+let shops=['My shop'],current=0;
+try{shops=JSON.parse(localStorage.getItem(shopsKey)||'["My shop"]')}catch{}
+shops.forEach((n,i)=>shop.add(new Option(n,String(i))));
+const key=()=>prefix+(current?'.'+current:'');
+function switchShop(){
+ if((customer.value||reply.value)&&!confirm('Clear this draft and switch shops?')){shop.selectedIndex=current;return}
+ current=shop.selectedIndex;
+ for(const id of ['orderCode','alias','due','time','item','policy','customer','reply','reviewReply'])byId(id).value='';
+ for(const id of ['reviewSummary','inputNotice','caseMsg','editNotice'])byId(id).textContent='';
+ byId('issue').selectedIndex=byId('tone').selectedIndex=0;
+ snapshot=null;edited=false;clearReview();byId('saveCase').disabled=byId('continueDraft').hidden=true;
+ showStage('inputStage','customer');displayCases();
+}
+shop.onchange=switchShop;
+byId('newShop').onclick=()=>{
+ const name=prompt('Shop name for this browser')?.trim();
+ if(!name)return;
+ if(name.length>48||shops.some(x=>x.toLowerCase()===name.toLowerCase()))return alert('Choose a unique shop name up to 48 characters.');
+ try{
+ const all=JSON.parse(localStorage.getItem(shopsKey)||'["My shop"]');
+ if(JSON.stringify(all)!==JSON.stringify(shops))return alert('Reload to see changes from another tab.');
+ localStorage.setItem(shopsKey,JSON.stringify([...shops,name]));
+ shop.add(new Option(name,String(shops.length)));shops.push(name);shop.selectedIndex=shops.length-1;switchShop();
+ }catch{alert('Could not save this shop.')}
+};
+const records=()=>JSON.parse(localStorage.getItem(key())||'[]');
+function save(rows){localStorage.setItem(key(),JSON.stringify(rows));displayCases()}
+function download(name,type,body){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+const stamp=n=>new Date(n).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+function calendar(x){
+ download(x.id+'.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AVAMALE//Biz Assist//EN','BEGIN:VEVENT','UID:'+crypto.randomUUID()+'@bizassist','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(x.due),'DTEND:'+stamp(x.due+900000),'SUMMARY:Follow up on '+x.id,'BEGIN:VALARM','TRIGGER:-PT10M','ACTION:DISPLAY','DESCRIPTION:Order follow-up','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n'));
+ msg.textContent='Import the downloaded event into your calendar. Resolve or change calendar alerts separately.';
+}
+function displayCases(){
+ const list=byId('followups'),closed=byId('closed');
+ list.replaceChildren();closed.replaceChildren();byId('shopName').textContent=shops[current];
+ try{
+ const rows=records().sort((a,b)=>(a.due||Infinity)-(b.due||Infinity));
+ for(const x of rows){
+ const row=document.createElement('div'),actions=document.createElement('div');
+ row.className='ticket';actions.className='row';
+ row.textContent=[x.id,x.alias,x.issue,x.time,x.due&&new Date(x.due).toLocaleString()].filter(Boolean).join(' · ');
+ if(!x.done&&x.due&&x.due<Date.now()){row.prepend('Overdue · ');row.classList.add('late')}
+ const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b)};
+ btn(x.done?'Reopen':'Mark resolved',()=>{try{save(records().map(y=>y.id===x.id?{...y,done:!x.done}:y))}catch{msg.textContent='Update failed.'}});
+ if(!x.done&&x.due)btn('Add to calendar',()=>calendar(x));
+ if(x.done)btn('Delete',()=>{if(confirm('Delete this saved record?'))save(records().filter(y=>y.id!==x.id))});
+ row.append(actions);(x.done?closed:list).append(row);
+ }
+ byId('total').textContent=list.childElementCount;
+ byId('archive').textContent='Resolved ('+closed.childElementCount+')';
+ if(!list.childElementCount)list.textContent='No open follow-ups.';
+ }catch{msg.textContent='Browser storage unavailable. Follow-ups cannot be loaded.'}
+}
+byId('saveCase').onclick=()=>{
+ const id=byId('orderCode').value.trim().toUpperCase();
+ if(!snapshot||!/^[A-Z0-9-]{1,24}$/.test(id)){msg.textContent='Prepare a draft and enter an order code using letters, digits or hyphens.';return}
+ if(JSON.stringify(getDetails())!==JSON.stringify(snapshot)){msg.textContent='Review the updated details first.';return}
+ try{
+ const rows=records();
+ if(rows.some(x=>x.id===id)&&!confirm('Replace the saved follow-up for '+id+'?'))return;
+ const due=byId('due').value;
+ save([{id,issue:issues[snapshot.category][0],time:snapshot.time,alias:byId('alias').value.trim(),due:due?Date.parse(due):null},...rows.filter(x=>x.id!==id)]);
+ msg.textContent='Saved in '+shops[current]+'.';
+ }catch{msg.textContent='Could not save on this device.'}
+};
+byId('backup').onclick=()=>download('biz-assist.json','application/json',JSON.stringify({version:1,shop:shops[current],cases:records()}));
+byId('restore').onclick=()=>byId('importCases').click();
+byId('importCases').onchange=async e=>{
+ const f=e.target.files[0],target=current;e.target.value='';if(!f)return;
+ try{
+ if(f.size>3000000)throw Error();
+ const data=JSON.parse(await f.text());
+ if(target!==current||data.version!==1||!Array.isArray(data.cases)||typeof data.shop!=='string')throw Error();
+ const rows=records(),ids=new Set(rows.map(x=>x.id)),n=rows.length;
+ for(const {id,issue,time,alias,due,done} of data.cases){
+ if(typeof id!=='string'||!/^[A-Z0-9-]{1,24}$/.test(id)||typeof issue!=='string'||![issue,time,alias].every(x=>x==null||typeof x==='string'&&x.length<120)||due!=null&&(!Number.isSafeInteger(due)||due<0||due>253402300000000))throw Error();
+ if(!ids.has(id)){rows.push({id,issue,time,alias,due,done:done===true});ids.add(id)}
+ }
+ if(confirm('Add '+(rows.length-n)+' cases from '+data.shop+' to '+shops[current]+'?')){save(rows);msg.textContent='Restored '+(rows.length-n)+' cases.'}
+ }catch{msg.textContent='Unable to restore. Check your file and shop.'}
+};
+displayCases();window.addEventListener('storage',displayCases);
+setInterval(()=>{if(!document.activeElement?.closest('.ticket'))displayCases()},60000);
+</script></body></html>
