@@ -282,9 +282,12 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></svg>
               {busy?"Reading…":over?"Drop your file":"Add a document"}
             </button>
+            <button disabled={busy} onClick={()=>void read(new File(["<<<PAGE 1>>>\nStudy group handout\nRegistration closes on 15 March 2027. Bring your university ID to the workshop.\n<<<PAGE 2>>>\nThe database workshop takes place in Room B214. Bring a laptop for the group exercise."],"Workshop sample.txt",{type:"text/plain"}))}>Try a sample</button>
             <button disabled={busy} onClick={tour}>Take a tour →</button>
           </div>
           <div role="status" className="ad-formats">{progress || "PDF · DOCX · PPTX · EPUB · TXT · MD"}</div>
+          <div className="ad-formats">Try asking “When does registration close?”</div>
+          <div className="ad-formats">Search starts with source quotes. Optional browser AI downloads about 100 MB. Scans may take longer. Clearing browser data removes your library. Open the workspace to restore a text backup.</div>
           {error && <div role="alert">{error}</div>}
         </section>
         <figure>
