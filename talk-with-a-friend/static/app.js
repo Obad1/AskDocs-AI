@@ -229,6 +229,7 @@ function renderPaidMessage(label,value){
 }
 async function verifyMyBooking(){
   if(!currentPaid.reference||!currentPaid.token)return;
+  hidden('#enter-advice-chat',true);
   put('#customer-booking-status','Verifying your payment securely…');
   try{
     const response=await fetch('/api/advice/bookings/'+encodeURIComponent(currentPaid.reference)+'/verify',{
@@ -239,11 +240,12 @@ async function verifyMyBooking(){
     if(!response.ok)throw Error(body.detail||'Unable to verify booking');
     const status=body.paid?(body.provider_confirmed?'Payment confirmed. Your host accepted; enter your session.':'Payment confirmed. Waiting for the host to agree a session time.'):'Payment not confirmed. If you just paid, please try checking again.';
     put('#customer-booking-status',status);
-    hidden('#enter-advice-chat',!body.provider_confirmed);
+    hidden('#enter-advice-chat',!(body.paid && body.provider_confirmed));
   }catch(error){put('#customer-booking-status',error.message)}
 }
 function enterPaidChat(reference,role,token){
   if(!reference||!token)return;
+  hidden('#customer-booking',true);
   currentPaid={reference,role,token,socket:null};
   hidden('#hero',true);hidden('#chat-screen',true);hidden('#advice-chat',false);hidden('#reassurance',true);
   hidden('#host-panel',true);
@@ -313,13 +315,13 @@ if(location.pathname==='/host'){
   hidden('#hero',true);hidden('#reassurance',true);hidden('#host-panel',false);
 }
 if(returnedReference&&/^ADVICE_[A-Za-z0-9]{24}$/.test(returnedReference)){
-  $('.advice-section').hidden=false;
   hidden('#customer-booking',false);
   const token=sessionStorage.getItem(bookingKey(returnedReference));
   if(token){
+    hidden('#check-booking',false);
     currentPaid.reference=returnedReference;currentPaid.token=token;
     verifyMyBooking();
-  }else put('#customer-booking-status','Booking return received, but this browser has no access token. Contact the host with your reference for help.');
+  }else put('#customer-booking-status','Open the original booking tab to check your payment. If you cannot access it, contact the host with your booking reference.');
   history.replaceState(null,'','/');
 }
 loadAdviceConfig();
