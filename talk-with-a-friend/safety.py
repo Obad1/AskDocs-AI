@@ -6,6 +6,10 @@ Hosting this module does not imply reports are continuously staffed or legally c
 from __future__ import annotations
 
 import hmac
+import secrets
+import time
+from threading import Lock
+from fastapi.responses import JSONResponse
 import os
 import re
 import logging
@@ -87,18 +91,103 @@ def persist_report(receipt: str, reason: str) -> bool:
 def authorize(request: Request):
     secret = os.environ.get("TALK_MODERATOR_SECRET", "")
     supplied = request.headers.get("X-Talk-Moderator-Secret", "")
-    if len(secret) < 32 or not hmac.compare_digest(supplied, secret):
+    if len(secret) < 32 or not hmac.compare_digest(supplied.encode(), secret.encode()):
         raise HTTPException(403, "Moderator authorization required")
 
 
+# Single-process supervised sessions. A restart invalidates every approval.
+_check_lock = Lock()
+_checks = {}
+_staff_until = 0.0
+
+
+def supervised():
+    return bool(os.getenv("RENDER") or os.getenv("TALK_PUBLIC_URL"))
+
+
+def on_duty():
+    return time.monotonic() < _staff_until
+
+
+def admission_open():
+    return public_matching_enabled() and (not supervised() or on_duty())
+
+
+def redeem(proof):
+    if not isinstance(proof, str) or len(proof) != 43:
+        return False
+    with _check_lock:
+        entry = _checks.get(proof)
+        if not on_duty() or not entry or not entry[2] or time.monotonic() >= entry[1]:
+            return False
+        del _checks[proof]
+        return True
+
+
+def private(data):
+    return JSONResponse(data, headers={"Cache-Control":"no-store"})
+
+
 def install(app):
+    @app.post("/api/moderation/duty/{action}")
+    def duty(action: str, request: Request):
+        global _staff_until
+        authorize(request)
+        if action not in ("start", "stop"):
+            raise HTTPException(400, "Choose start or stop")
+        if action == "start" and not storage_healthy():
+            raise HTTPException(503, "Report storage unavailable")
+        with _check_lock:
+            if action == "stop" or not on_duty():
+                _checks.clear()
+            _staff_until = time.monotonic()+300 if action == "start" else 0
+        return private({"active":on_duty(), "admission":admission_open()})
+
+    @app.post("/api/adult-check")
+    def challenge():
+        with _check_lock:
+            if not admission_open() or not on_duty():
+                raise HTTPException(503, "Adult checks are closed")
+            now = time.monotonic()
+            for key in list(_checks):
+                if _checks[key][1] <= now:
+                    del _checks[key]
+            if len(_checks) >= 150:
+                raise HTTPException(429, "Please wait before requesting a check")
+            code = secrets.token_hex(5).upper()
+            if any(c[0] == code for c in _checks.values()):
+                raise HTTPException(409, "Request another code")
+            proof = secrets.token_urlsafe(32)
+            _checks[proof] = (code, now + 180, False)
+            return private({"code":code, "proof":proof})
+
+    @app.post("/api/moderation/adult-check")
+    async def approve(request: Request):
+        authorize(request)
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "Invalid check")
+        if not isinstance(body,dict) or body.get("checked_in_person") is not True:
+            raise HTTPException(400, "Confirm the in-person check")
+        with _check_lock:
+            if not admission_open() or not on_duty():
+                raise HTTPException(503, "Adult checks are closed")
+            for key,(code,deadline,verified) in _checks.items():
+                if code == body.get("code") and deadline > time.monotonic() and not verified:
+                    _checks[key] = (code,deadline,True)
+                    return private({"approved":True})
+        raise HTTPException(404, "Code unavailable. Ask for a fresh check.")
+
+
     @app.get("/api/safety/status")
     def safety_status():
-        return {"matching_open": public_matching_enabled() and storage_healthy(),
+        return {"matching_open": admission_open() and storage_healthy(),
                 "reports_persistent_configured": database_ready(),
                 "moderation_access_configured": moderator_configured(),
-                "age_verification": "self_attested_only",
-                "moderation": "manual_unstaffed",
+                "age_verification": "in_person_required" if supervised() and moderator_configured() else "self_attested_only",
+                "moderation": "manual_on_duty" if on_duty() else "manual_unstaffed",
+                "stranger_admission": "in_person_adult_check" if supervised() else "local_test",
                 "therapy_available": False}
 
     @app.get("/api/moderation/reports")
@@ -118,7 +207,7 @@ def install(app):
                 else:
                     rows = db.execute(
                         "SELECT receipt,reason,status,created_at,reviewed_at,review_note "
-                        "FROM talk_friend_reports WHERE status=%s ORDER BY created_at LIMIT 100",
+                        "FROM talk_friend_reports WHERE status=%s ORDER BY CASE reason WHEN 'threats' THEN 0 WHEN 'sexual' THEN 1 ELSE 2 END, created_at LIMIT 100",
                         (status,),
                     ).fetchall()
         except (psycopg.Error, OSError) as exc:
