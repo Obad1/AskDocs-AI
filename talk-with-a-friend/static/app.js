@@ -84,15 +84,32 @@ function connect() {
   });
   ws.addEventListener('error',()=>updatePresence('Network issue · Checking connection…',false));
 }
-let accepting=false, starting=false;
+let accepting=false, starting=false, adultProof='', checkTimer;
+function clearCheck(){
+  clearTimeout(checkTimer);adultProof='';put('#check-code','');
+}
+$('#request-check').onclick=async()=>{
+  $('#request-check').disabled=true;
+  clearCheck();
+  try{
+    const r=await fetch('/api/adult-check',{method:'POST',cache:'no-store'});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.detail);
+    adultProof=data.proof;
+    put('#check-code','Show the moderator this code in person · '+data.code+' · Valid for 3 minutes.');
+    checkTimer=setTimeout(()=>{clearCheck();put('#check-code','Check expired. Request another code.')},180000);
+  }catch{put('#check-code','Adult checks are currently unavailable.')}
+  finally{$('#request-check').disabled=false}
+};
+window.addEventListener('pagehide',clearCheck);
 async function start(){
   if(!accepting||starting){notify('Matching is unavailable. Please check availability later.',true);return}
   if(!$('#adult-confirmed').checked||!$('#rules-accepted').checked){notify('Please confirm you are 18+ and accept the chat rules.',true);return}
   starting=true;$('#find-stranger').disabled=true;notify('');
   try{
-    const response=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adult_confirmed:true,rules_accepted:true})});
+    const response=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adult_confirmed:true,rules_accepted:true,adult_proof:adultProof})});
     const info=await response.json();if(!response.ok)throw Error(info.detail||'Could not start chat.');
-    state.id=info.session_id;state.token=info.token;state.leaving=false;state.retry=0;state.chatStage='waiting';
+    clearCheck();state.id=info.session_id;state.token=info.token;state.leaving=false;state.retry=0;state.chatStage='waiting';
     hidden('#hero',true);hidden('#chat-screen',false);hidden('#reassurance',true);
     emptyThread('Finding someone new…','Another stranger will appear when they join the waiting queue.');
     showWaiting();
@@ -356,11 +373,13 @@ async function refreshAvailability(){
     const data=await response.json();
     accepting=data.availability==='best_effort';
     const closed=!accepting;
+    $('#check-panel').hidden=closed;
+    if(closed)clearCheck();
     $('#find-stranger').disabled=closed||starting;
     $('#find-stranger').textContent=closed?'Matching paused':'Meet a stranger ↗';
     if(!$('#hero').classList.contains('hidden')){
       put('#home-availability',closed
-        ? 'Matching is temporarily closed for safety review. Privacy, rules and reporting are being strengthened.'
+        ? 'Matching is paused. You can still play with someone you know.'
         : data.online>0
           ? 'People online: '+data.online+' · Your match depends on who is available'
           : 'Nobody online right now · You can be the first to join');
