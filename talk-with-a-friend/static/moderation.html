@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Talk with a Friend · Moderator queue</title><link rel="stylesheet" href="/assets/style.css">
-<script src="/assets/moderation.js" defer></script></head><body>
+<script src="/assets/moderation.js?v=supervised1" defer></script></head><body>
 <main style="max-width:1000px;margin:2rem auto;padding:1.3rem;line-height:1.55">
 <p><a href="/">← Return to site</a></p><h1>Moderator queue</h1>
 <p>Private review of minimal anonymous report metadata. This page is NOT a live safety team or emergency service. No chat transcripts are captured. Do not put the access key in shared messages.</p>
@@ -11,6 +11,16 @@
 <label for="report-status-filter">Filter</label><select id="report-status-filter"><option value="new">New</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="all">All</option></select>
 <button type="button" class="primary-button" id="refresh-reports">Load reports</button>
 <button type="button" class="secondary-button" id="clear-access">Clear access</button></section>
+<section class="start-card"><h2>Supervised pilot</h2>
+<p>Start duty only while you can review reports. Renew every five minutes. Ending duty stops supervised chat. The release switch stays separate.</p>
+<button type="button" class="primary-button" id="duty-start">Start or renew duty</button>
+<button type="button" class="secondary-button" id="duty-stop">End duty</button>
+<p id="duty-state" role="status"></p>
+<label for="check-id">Code on participant’s device</label>
+<input id="check-id" maxlength="10" autocomplete="off">
+<label class="check-row"><input id="inspected" type="checkbox">I checked a valid photo ID in person, matched it to the participant and confirmed age 18+. I kept no copy or identifying details.</label>
+<button type="button" class="secondary-button" id="approve-check">Approve this check</button>
+<p id="check-result" role="status"></p></section>
 <p id="moderation-feedback" role="status" aria-live="polite"></p>
 <section id="moderation-results" aria-label="Report results"></section>
 <p>Operational rule: review serious threats promptly through authorized procedures. If no staff is assigned, keep public matching closed. A report receipt is not proof of investigation or user identity.</p>
