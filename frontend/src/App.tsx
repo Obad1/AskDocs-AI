@@ -371,6 +371,18 @@ function Shell() {
     if (tab !== "ask") setLeftTab(tab);
   };
   const [entered, setEntered] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(
+    () => new URLSearchParams(window.location.search).get("demo") === "1",
+  );
+  const enterWorkspace = () => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("demo")) {
+      url.searchParams.delete("demo");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    setShowWelcome(false);
+    setEntered(true);
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [modals, setModals] = useState({
@@ -473,8 +485,8 @@ function Shell() {
     if (modals.tour) setSidebarOpen(true);
   }, [modals.tour]);
 
-  if (!entered && !Object.keys(ws.documents).length && !modals.tour && !ws.zen_mode_enabled) {
-    return <Welcome enter={() => setEntered(true)} tour={() => {setEntered(true);open("tour")}} />;
+  if ((showWelcome || (!entered && !Object.keys(ws.documents).length && !ws.zen_mode_enabled)) && !modals.tour) {
+    return <Welcome enter={enterWorkspace} tour={() => { enterWorkspace(); open("tour"); }} />;
   }
   const leftPane = (
     <div className="flex h-full flex-col bg-[var(--bg)]">
@@ -569,7 +581,7 @@ function Shell() {
     <div data-panel={asking ? "ask" : "read"} className="ad-work flex h-screen w-screen flex-col overflow-hidden">
       {!ws.zen_mode_enabled && (
         <TopNavigation
-          onHome={() => setEntered(false)}
+          onHome={() => setShowWelcome(true)}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
         />
