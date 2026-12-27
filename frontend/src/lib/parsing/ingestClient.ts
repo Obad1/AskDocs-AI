@@ -14,7 +14,11 @@ export function useIngest() {
   const { state } = useModelEngine();
 
   return useCallback(
-    async (file: File, onProgress?: (p: Progress) => void) => {
+    async (
+      file: File,
+      onProgress?: (p: Progress) => void,
+      options?: { sourceQuotesOnly?: boolean },
+    ) => {
       const docId =
         (crypto as Crypto & { randomUUID?: () => string }).randomUUID?.() ??
         `doc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -38,7 +42,7 @@ export function useIngest() {
 
       try {
         const result = await api.ingest(
-          { file, docId, format: undefined, modelId: state.embedding_model },
+          { file, docId, format: undefined, modelId: options?.sourceQuotesOnly ? undefined : state.embedding_model },
           Comlink.proxy((p: Progress) => onProgress?.(p)),
         );
 

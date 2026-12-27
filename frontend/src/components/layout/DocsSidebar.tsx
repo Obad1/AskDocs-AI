@@ -66,6 +66,37 @@ export default function DocsSidebar({
   const [ingestStatus, setIngestStatus] = useState<string | null>(null);
   const [ingestError, setIngestError] = useState<string | null>(null);
 
+  const restoreRef = useRef<HTMLInputElement>(null);
+  function backup() {
+    const file=new Blob([JSON.stringify({format:"askdocs-text-1",texts:Object.values(ws.documents)})],{type:"application/json"});
+    if(file.size>64*1024*1024){setIngestError("Text library exceeds the 64 MB backup limit.");return}
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(file);
+    a.download="AskDocs-library.json";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  async function restore(file?:File) {
+    if (!file || ingesting) return;
+    setIngesting(true);setIngestError(null);
+    let count=0;
+    try {
+      if(file.size>64*1024*1024)throw Error("Backup exceeds 64 MB.");
+      const data=JSON.parse(await file.text());
+      if(data?.format!=="askdocs-text-1"||!Array.isArray(data.texts)||!data.texts.every((v:unknown)=>typeof v==="string"&&v.trim()))throw Error("Choose an AskDocs library backup.");
+      const existing=new Set(Object.values(ws.documents));
+      const texts=Array.from(new Set<string>(data.texts)).filter(v=>!existing.has(v));
+      if(texts.length&&!window.confirm("Restore "+texts.length+" documents as text alongside your current library?"))return;
+      for(const text of texts){
+        setIngestStatus("Restoring "+(count+1)+" of "+texts.length+"…");
+        await ingestFile(new File([text],"Restored-"+(count+1)+".txt",{type:"text/plain"}));
+        count++;
+      }
+      setIngestStatus(count?"Restored "+count+" documents.":"No new documents.");
+    } catch(e) {
+      setIngestStatus(null);setIngestError("Restored "+count+". "+(e instanceof Error?e.message:"Check the backup file."));
+    } finally {setIngesting(false)}
+  }
   const docIds = Object.keys(ws.documents);
   const tierLabel = TIER_LABELS[engine.hardware_tier] ?? engine.hardware_tier;
 
@@ -134,6 +165,14 @@ export default function DocsSidebar({
               </button>
             </div>
 
+            <div className="shrink-0 px-3 pb-2 text-xs">
+              <div className="flex gap-3 py-2">
+                <button className="underline" disabled={ingesting||!docIds.length} onClick={backup}>Back up texts</button>
+                <button className="underline" disabled={ingesting} onClick={()=>restoreRef.current?.click()}>Restore texts</button>
+                <input type="file" aria-label="Library backup" accept=".json" hidden ref={restoreRef} onChange={e=>{void restore(e.target.files?.[0]);e.target.value=""}}/>
+              </div>
+              Plain text only. Keep private. Original files, chats and study progress are excluded.
+            </div>
             {ingestStatus && (
               <div
                 role="status"

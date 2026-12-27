@@ -1,6 +1,8 @@
 import React, { useCallback, useState } from "react";
 import { useModelEngine } from "../../context/ModelEngineContext";
 import { useWorkspace } from "../../context/WorkspaceContext";
+import { chunkText } from "../../lib/parsing/chunker";
+import { sourceOverview } from "../../lib/llm/sourceStudy";
 import { summarize, type RoleProfile } from "../../lib/llm/engine";
 
 const PROFILES: RoleProfile[] = [
@@ -11,7 +13,7 @@ const PROFILES: RoleProfile[] = [
   "Legal",
 ];
 
-const LEVEL_LABEL = ["", "Short (1 line)", "Medium (3 paragraphs)", "Outline"];
+const LEVEL_LABEL = ["", "One passage", "Three passages", "Up to six passages"];
 
 export function SummaryGranularitySlider({
   sourceText,
@@ -20,7 +22,9 @@ export function SummaryGranularitySlider({
   sourceText?: string;
 }) {
   const { state } = useModelEngine();
-  const { ws, setSummaryGranularity } = useWorkspace();
+  const { ws, activeDocId, setSummaryGranularity } = useWorkspace();
+  const [useAI, setUseAI] = useState(false);
+  const selectedText = (activeDocId && ws.documents[activeDocId]) || Object.values(ws.documents)[0] || "";
 
   const [profile, setProfile] = useState<RoleProfile>("General");
   const [busy, setBusy] = useState(false);
@@ -28,36 +32,44 @@ export function SummaryGranularitySlider({
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async () => {
-    const text = sourceText ?? Object.values(ws.documents)[0] ?? "";
+    const text = sourceText ?? selectedText;
     if (!text) {
       setError("No document text available to summarize.");
       return;
     }
     setBusy(true);
     setError(null);
+    setOutput("");
     try {
-      const out = await summarize(text, ws.summary_granularity, profile, {
+      const out = useAI ? await summarize(text, ws.summary_granularity, profile, {
         backend: state.active_backend,
         modelId: state.llm_model,
-      });
+      }) : sourceOverview(chunkText(text), ws.summary_granularity)
+        .map((passage) => `${passage.page ? `Page ${passage.page} · ` : ""}${passage.text}`).join("\n\n");
+      if (!out) throw new Error("No readable passages found in this document.");
       setOutput(out);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
-  }, [sourceText, ws.documents, ws.summary_granularity, profile, state]);
+  }, [sourceText, selectedText, ws.summary_granularity, profile, state, useAI]);
 
   const sourceTitle = sourceText
     ? "Provided text"
     : (() => {
-        const t = Object.values(ws.documents)[0] ?? "";
+        const t = selectedText;
         return t ? `${t.replace(/\s+/g, " ").trim().slice(0, 48)}…` : "";
       })();
 
   return (
     <div className="surface-card p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <label className="mb-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={useAI} disabled={busy} onChange={e => { setUseAI(e.target.checked); setError(null); setOutput(""); }} />
+        Use configured AI model
+      </label>
+      {!useAI && <p className="mb-2 text-xs text-[var(--fg-muted)]">Source overview from passages in this document.</p>}
+      {useAI && <div className="mb-2 flex items-center justify-between gap-2">
         <label htmlFor="summary-profile" className="text-sm font-medium">
           Summarize for
         </label>
@@ -75,10 +87,10 @@ export function SummaryGranularitySlider({
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
       <label htmlFor="summary-granularity" className="block text-xs text-[var(--fg-muted)]">
-        Granularity: {LEVEL_LABEL[ws.summary_granularity]}
+        Granularity: {useAI ? ["", "Short", "Medium", "Outline"][ws.summary_granularity] : LEVEL_LABEL[ws.summary_granularity]}
       </label>
       <input
         id="summary-granularity"

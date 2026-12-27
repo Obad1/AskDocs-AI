@@ -1,3 +1,4 @@
+import { sourceOverview } from "./sourceStudy";
 // Local LLM answer/summary engine (spec §6.3 generation path).
 //
 // answerQuery: Query -> Hybrid Retrieval (RAG agent's retrieve()) -> Context
@@ -27,6 +28,8 @@ export type RoleProfile =
   | "Legal";
 
 export interface AnswerOpts {
+  activeDocId?: string;
+  workspaceChunks?: { id: string; docId: string; text: string; page?: number }[];
   mode: MODE;
   useReranker?: boolean;
   backend: ENGINE_BACKEND;
@@ -51,16 +54,68 @@ function assembleContext(chunks: RetrievedChunk[]): string {
     .join("\n\n---\n\n");
 }
 
+// RRF is a rank, not a confidence score. For workspace queries measure
+// actual coverage of distinct question terms, including newly imported files.
+export function sourceMatches(query: string, rows: NonNullable<AnswerOpts["workspaceChunks"]>) {
+  const stop = new Set("a an the of in for is are how what when why where which who does do did to and on by at i can my was were".split(" "));
+  const tokens = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(t => !stop.has(t))
+    .map(t => t === "percentage" ? "percent" : t.length > 4 ? t.replace(/(?<!s)s$/, "") : t);
+  const terms = [...new Set(tokens(query).filter(t => !stop.has(t)))];
+  if (!terms.length) return [];
+  return rows.map(c => {
+    let text = "", score = 0;
+    for (const sentence of c.text.split(/(?<=[.!?])\s+/u)) {
+      const words = new Set(tokens(sentence));
+      const hit = terms.filter(t => words.has(t)).length / terms.length;
+      if (hit > score) { score = hit; text = sentence; }
+    }
+    return { chunkId: c.id, docId: c.docId, page: c.page, text, score };
+  }).filter(c => c.score > 0).sort((a,b) => b.score - a.score).slice(0,5);
+}
+
 export async function answerQuery(
   query: string,
   opts: AnswerOpts,
 ): Promise<{ text: string; result: QueryResult }> {
   const threshold = opts.threshold ?? 0.5;
-  const chunks = await retrieve(query, { useReranker: opts.useReranker ?? false });
+  const local = opts.mode === "StrictDocumentOnly" && opts.workspaceChunks;
+  if (local && !opts.modelId && /^(?:what (?:is|are) (?:this|the|these|my) (?:document|pdf|file|text|notes) about|(?:please )?(?:summarize|summarise|give me an overview of) (?:this|the|these|my) (?:document|pdf|file|text|notes))[?! .]*$/i.test(query.trim())) {
+    const selected = local.filter(c => !opts.activeDocId || c.docId === opts.activeDocId);
+    const overview = sourceOverview((selected.length ? selected : local).map(c => ({
+      chunkId: c.id, docId: c.docId, page: c.page, text: c.text,
+    })), 2);
+    if (overview.length) {
+      const chunks = overview.flatMap(c => c.docId && c.chunkId
+        ? [{ ...c, docId: c.docId, chunkId: c.chunkId, score: 1 }]
+        : []);
+      if (chunks.length) return {
+        text: "Here’s an overview from the document’s own words:\n\n" + chunks
+          .map(c => `${c.text}${c.page ? ` (Page ${c.page})` : ""}`).join("\n\n"),
+        result: { retrieved_chunks: chunks.map(c => c.chunkId), confidence: "Medium", score: 0.75, chunks },
+      };
+    }
+  }
+  const retrieved = local ? sourceMatches(query, local) : await retrieve(query, { useReranker: opts.useReranker ?? false });
 
+  const chunks = opts.mode === "StrictDocumentOnly"
+    ? retrieved.filter(c => Number.isFinite(c.score) && c.score >= threshold && c.text.trim())
+    : retrieved;
   const topScore = chunks.length ? chunks[0].score : 0;
   const { level, score } = computeRetrievalConfidence(topScore, threshold);
 
+  if (opts.mode === "StrictDocumentOnly" && !chunks.length) {
+    return {
+      text: "I could not find evidence for that in the provided documents.",
+      result: { retrieved_chunks: [], confidence: "Low", score: 0, chunks: [] },
+    };
+  }
+
+  const quote = () => chunks[0].text + (chunks[0].page ? " (Page " + chunks[0].page + ")" : "");
+  if (local && !opts.modelId) {
+    return { text: quote(),
+      result: { retrieved_chunks: chunks.map(c => c.chunkId), confidence: level as CONFIDENCE_LEVEL, score, chunks } };
+  }
   const context = assembleContext(chunks);
 
   const systemPrompt = [
@@ -84,8 +139,9 @@ export async function answerQuery(
 
   const userPrompt = `DOCUMENT CONTEXT:\n${context}\n\nQUESTION: ${query}`;
 
-  const worker = getLLMWorker();
-  const text = await worker.generate(
+  let text: string;
+  try {
+    text = await getLLMWorker().generate(
     [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
@@ -97,6 +153,10 @@ export async function answerQuery(
     },
   );
 
+  } catch (error) {
+    if (!local) throw error;
+    text = quote() + "\n\nQuoted from your document. Local AI is unavailable.";
+  }
   const result: QueryResult = {
     retrieved_chunks: chunks.map((c) => c.chunkId),
     confidence: level as CONFIDENCE_LEVEL,

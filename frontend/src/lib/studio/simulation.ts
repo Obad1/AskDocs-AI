@@ -92,7 +92,7 @@ export const ROLE_POSITIONS: Record<StudioRole, { x: number; y: number }> = {
 };
 
 const MAX_NODES = 6;
-const MIN_CHUNK_WORDS = 30;
+const MIN_CHUNK_WORDS = 12;
 
 function words(s: string): number {
   return s.trim().split(/\s+/).filter(Boolean).length;
@@ -135,7 +135,7 @@ export function buildSimulation(ws: AskDocsWorkspace): StudioSimulation | null {
   );
 
   const picked = ranked.slice(0, MAX_NODES);
-  if (picked.length < 4) return null;
+  if (picked.length < 2) return null;
 
   const nodes: StudioNode[] = picked.map((c, i) => {
     const role = pickRole(c.text);
@@ -145,8 +145,8 @@ export function buildSimulation(ws: AskDocsWorkspace): StudioSimulation | null {
       id: c.id,
       label: shortQuote(c.text),
       role,
-      x: bumped.x + (i % 3) * 2,
-      y: bumped.y + (i % 2) * 4,
+      x: Math.min(94, bumped.x + (i % 3) * 5),
+      y: Math.min(90, bumped.y + (i % 3) * 9),
       status: (["locked", "pressed", "open", "open", "pressed", "locked"] as StudioStatus[])[i] ?? "open",
       source: pick(c, i),
     };

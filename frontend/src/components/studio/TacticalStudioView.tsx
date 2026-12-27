@@ -99,19 +99,9 @@ export default function TacticalStudioView() {
       setIsFrozen(false);
       setConsequenceText(choice.effect);
       setActiveNodeId(null);
-      // Speak consequence after short delay
-      setTimeout(async () => {
-        const controls = await getTTSEngine().speak(choice.effect, {
-          voice: engine.tts_model,
-          onEnd: () => {
-            stop();
-          },
-        });
-        controlsRef.current = controls;
-        setIsPlaying(true);
-      }, 400);
+
     },
-    [sim, isFrozen, engine.tts_model, stop, setIsPlaying],
+    [sim, isFrozen, stop],
   );
 
   const reset = useCallback(() => {
@@ -128,17 +118,17 @@ export default function TacticalStudioView() {
     return (
       <div className="flex h-full flex-col items-center justify-center p-6 text-center text-sm text-[var(--fg-muted)]">
         <p className="mb-2 text-base font-medium text-[var(--fg)]">
-          Studio needs at least 4 substantial chunks to field a team.
+          Studio needs at least two readable passages.
         </p>
-        <p>Upload or ingest documents in the Document tab, then return here.</p>
+        <p>Open a longer document or add another document in the Library.</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full gap-3 p-3">
+    <div className="flex min-h-full flex-col gap-3 p-3 md:flex-row">
       {/* Pitch canvas */}
-      <div className="relative flex-1 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+      <div className="relative min-h-64 flex-1 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
         <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
           {/* Pitch markings */}
           <rect x="0" y="0" width="100" height="100" fill="var(--bg)" rx="4" />
@@ -195,7 +185,7 @@ export default function TacticalStudioView() {
       </div>
 
       {/* Transcript + controls */}
-      <div className="flex w-72 flex-col gap-2 text-sm">
+      <div className="flex w-full flex-col gap-2 text-sm md:w-72">
         {/* Transport */}
         <div className="flex items-center gap-2">
           <button
@@ -205,6 +195,13 @@ export default function TacticalStudioView() {
           >
             {isPlaying ? "⏸ Pause" : "▶ Play"}
           </button>
+          <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => {
+            stop();
+            setSelectedChoiceId(null);
+            setConsequenceText(null);
+            setPlaybackIndex(sim.decision.atLine);
+            setIsFrozen(true);
+          }}>Review choices</button>
           <button onClick={reset} className="btn-ghost px-3 py-1.5 text-xs" title="Reset">
             ↺ Reset
           </button>

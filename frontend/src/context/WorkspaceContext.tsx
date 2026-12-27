@@ -89,6 +89,7 @@ interface WorkspaceCtx {
   setPrivacySync: (docId: DOCID, on: boolean) => void;
   reviewFlashcard: (chunkId: CHUNKID, rating: RATING, now: number) => void;
   getDueCards: () => CHUNKID[];
+  registerStudyCards: (chunkIds: CHUNKID[]) => void;
 }
 
 const Ctx = createContext<WorkspaceCtx | null>(null);
@@ -277,6 +278,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const registerStudyCards = useCallback((chunkIds: CHUNKID[]) => {
+    setWs(prev => {
+      const cardId = [...new Set([...prev.flashcard.card_id, ...chunkIds.filter(id => prev.chunks[id])])];
+      if (cardId.length === prev.flashcard.card_id.length) return prev;
+      return { ...prev, flashcard: { ...prev.flashcard, card_id: cardId } };
+    });
+  }, []);
+
   const getDueCards = useCallback((): CHUNKID[] => {
     const now = Date.now();
     return ws.flashcard.card_id.filter(
@@ -302,6 +311,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setPrivacySync,
         reviewFlashcard,
         getDueCards,
+        registerStudyCards,
       }}
     >
       {children}
