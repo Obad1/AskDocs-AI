@@ -56,3 +56,19 @@ def test_unauthorized_and_inactive():
 def test_unconfigured(monkeypatch):
     monkeypatch.delenv("META_APP_SECRET")
     assert send([("1","a")]).status_code == 503
+
+
+def test_readiness_rejects_incomplete_inbox_schema():
+    with closing(database()) as db, db:
+        db.execute("ALTER TABLE inbox RENAME COLUMN payload TO old_payload")
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").status_code == 503
+
+
+def test_event_insert_uses_named_columns():
+    with closing(database()) as db, db:
+        db.execute("ALTER TABLE inbox ADD COLUMN review_state TEXT NOT NULL DEFAULT 'new'")
+    assert client.get("/readyz").json() == {"storage":"ready", "intake":"configured"}
+    assert send([("1","a")]).status_code == 200
+    with closing(database()) as db:
+        assert db.execute("SELECT COUNT(*) FROM inbox WHERE review_state='new'").fetchone() == (2,)

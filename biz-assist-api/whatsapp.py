@@ -78,7 +78,8 @@ def ingest(body):
                         else:
                             kind = "status." + event["status"]
                             payload = {"timestamp": event.get("timestamp")}
-                        query("INSERT INTO inbox VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                        query("INSERT INTO inbox (merchant,phone_id,event_id,kind,received,payload) "
+                              "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                                    (owner[0], phone, identity, kind, now, json.dumps(payload)))
 
 
@@ -93,11 +94,20 @@ def readiness(response: Response):
     try:
         with closing(database()) as db, db:
             db.execute("SELECT phone_id, waba, merchant, active FROM bindings LIMIT 0")
-            db.execute("SELECT received FROM inbox LIMIT 0")
-            if isinstance(db, psycopg.Connection) and not db.execute(
-                "SELECT has_table_privilege('inbox','INSERT') AND has_table_privilege('inbox','DELETE')"
-            ).fetchone()[0]:
-                raise HTTPException(503, "Storage unavailable")
+            if isinstance(db, psycopg.Connection):
+                db.execute("SELECT received FROM inbox LIMIT 0")
+                writable = db.execute("""
+                    SELECT count(*) = 6
+                       AND has_table_privilege('inbox','INSERT')
+                       AND has_table_privilege('inbox','DELETE')
+                    FROM pg_catalog.pg_attribute
+                    WHERE attrelid = 'inbox'::regclass AND NOT attisdropped
+                      AND attname IN ('merchant','phone_id','event_id','kind','received','payload')
+                """).fetchone()[0]
+                if not writable:
+                    raise HTTPException(503, "Storage unavailable")
+            else:
+                db.execute("SELECT merchant, phone_id, event_id, kind, received, payload FROM inbox LIMIT 0")
     except (sqlite3.Error, psycopg.Error):
         raise HTTPException(503, "Storage unavailable")
     return {"storage":"ready","intake":"configured" if all(os.getenv(k,"").strip() for k in
