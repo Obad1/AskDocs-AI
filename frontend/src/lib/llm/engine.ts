@@ -1,3 +1,4 @@
+import { sourceOverview } from "./sourceStudy";
 // Local LLM answer/summary engine (spec §6.3 generation path).
 //
 // answerQuery: Query -> Hybrid Retrieval (RAG agent's retrieve()) -> Context
@@ -27,6 +28,7 @@ export type RoleProfile =
   | "Legal";
 
 export interface AnswerOpts {
+  activeDocId?: string;
   workspaceChunks?: { id: string; docId: string; text: string; page?: number }[];
   mode: MODE;
   useReranker?: boolean;
@@ -78,6 +80,22 @@ export async function answerQuery(
 ): Promise<{ text: string; result: QueryResult }> {
   const threshold = opts.threshold ?? 0.5;
   const local = opts.mode === "StrictDocumentOnly" && opts.workspaceChunks;
+  if (local && !opts.modelId && /^(?:what (?:is|are) (?:this|the|these|my) (?:document|pdf|file|text|notes) about|(?:please )?(?:summarize|summarise|give me an overview of) (?:this|the|these|my) (?:document|pdf|file|text|notes))[?! .]*$/i.test(query.trim())) {
+    const selected = local.filter(c => !opts.activeDocId || c.docId === opts.activeDocId);
+    const overview = sourceOverview((selected.length ? selected : local).map(c => ({
+      chunkId: c.id, docId: c.docId, page: c.page, text: c.text,
+    })), 2);
+    if (overview.length) {
+      const chunks = overview.flatMap(c => c.docId && c.chunkId
+        ? [{ ...c, docId: c.docId, chunkId: c.chunkId, score: 1 }]
+        : []);
+      if (chunks.length) return {
+        text: "Here’s an overview from the document’s own words:\n\n" + chunks
+          .map(c => `${c.text}${c.page ? ` (Page ${c.page})` : ""}`).join("\n\n"),
+        result: { retrieved_chunks: chunks.map(c => c.chunkId), confidence: "Medium", score: 0.75, chunks },
+      };
+    }
+  }
   const retrieved = local ? sourceMatches(query, local) : await retrieve(query, { useReranker: opts.useReranker ?? false });
 
   const chunks = opts.mode === "StrictDocumentOnly"

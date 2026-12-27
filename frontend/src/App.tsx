@@ -37,6 +37,7 @@ const MultiDocMatrix = lazyNamed(
   "MultiDocMatrix",
 );
 
+const AudioBrief = lazy(() => import("./components/audio/AudioBrief"));
 const ChatPane = lazyNamed(() => import("./components/assistant/ChatPane"), "ChatPane");
 const ConfidenceBadge = lazyNamed(
   () => import("./components/assistant/ConfidenceBadge"),
@@ -216,7 +217,8 @@ type LeftTab =
   | "graph"
   | "analytics"
   | "quiz"
-  | "flashcards";
+  | "flashcards"
+  | "audio";
 
 const LEFT_TABS: { id: LeftTab; label: string }[] = [
   { id: "document", label: "Document" },
@@ -226,6 +228,7 @@ const LEFT_TABS: { id: LeftTab; label: string }[] = [
   { id: "analytics", label: "Topics" },
   { id: "quiz", label: "Quiz" },
   { id: "flashcards", label: "Cards" },
+  { id: "audio", label: "Convert to audio" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -363,6 +366,8 @@ function Shell() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [asking, setAsking] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [slideRequest, setSlideRequest] = useState(0);
+  const [quizOutcomes, setQuizOutcomes] = useState<{ topic?: string; correct: boolean }[]>([]);
   const touch = React.useRef<[number,number] | null>(null);
   const changePane = (tab: LeftTab | "ask") => {
     setToolsOpen(false);
@@ -509,7 +514,7 @@ function Shell() {
           </button>
         ))}
       </nav>
-      <div className="min-h-0 flex-1 overflow-hidden reading-surface">
+      <div className={`min-h-0 flex-1 reading-surface ${leftTab === "document" ? "overflow-hidden" : "overflow-auto"}`}>
         {leftTab === "document" && (
           <Safe name="Document">
             <PDFViewer docId={activeDocId} />
@@ -532,14 +537,15 @@ function Shell() {
         )}
         {leftTab === "analytics" && (
           <Safe name="FocusTopicAnalytics">
-            <FocusTopicAnalytics />
+            <FocusTopicAnalytics results={quizOutcomes} />
           </Safe>
         )}
         {leftTab === "quiz" && (
           <Safe name="AdaptiveQuiz">
-            <AdaptiveQuiz />
+            <AdaptiveQuiz onOutcome={(outcome: { topic?: string; correct: boolean }) => setQuizOutcomes(previous => [...previous, outcome])} />
           </Safe>
         )}
+        {leftTab === "audio" && <Safe name="AudioBrief"><AudioBrief /></Safe>}
         {leftTab === "flashcards" && (
           <Safe name="FlashcardDeck">
             <FlashcardDeck />
@@ -553,7 +559,7 @@ function Shell() {
     <div className="flex h-full flex-col bg-[var(--bg-elevated)]">
       <div className="min-h-0 flex-[1.2] overflow-hidden">
         <Safe name="ChatPane">
-          <ChatPane />
+          <ChatPane slideRequest={slideRequest} />
         </Safe>
       </div>
 
@@ -636,6 +642,8 @@ function Shell() {
             <button className="ad-shade" aria-label="Dismiss study tools" onClick={()=>setToolsOpen(false)}/>
             <section aria-label="Study tools">
               <h2>Study tools</h2>
+              <button onClick={() => { setToolsOpen(false); setSummaryOpen(true); }}>Summarize documents ↗</button>
+              <button onClick={() => { setSlideRequest(n => n + 1); changePane("ask"); }}>Generate slides ↗</button>
               {LEFT_TABS.slice(1).map(t=><button key={t.id} onClick={()=>changePane(t.id)}>{t.label} ↗</button>)}
             </section>
           </div>}

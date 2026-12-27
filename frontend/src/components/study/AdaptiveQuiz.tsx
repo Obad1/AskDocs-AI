@@ -9,6 +9,8 @@ import {
   type SourceChunk,
 } from "../../lib/llm/quiz";
 
+import { sourceQuiz } from "../../lib/llm/sourceStudy";
+
 const TYPES: QuizType[] = ["MCQ", "TrueFalse", "FillIn", "Matching"];
 
 interface Result {
@@ -27,9 +29,10 @@ const PREV_DIFFICULTY: Record<Difficulty, Difficulty> = {
   Hard: "Medium",
 };
 
-export function AdaptiveQuiz() {
+export function AdaptiveQuiz({ onOutcome }: { onOutcome?: (outcome: { topic?: string; correct: boolean }) => void }) {
   const { state } = useModelEngine();
-  const { ws } = useWorkspace();
+  const { ws, activeDocId } = useWorkspace();
+  const [useAI, setUseAI] = useState(false);
 
   const [type, setType] = useState<QuizType>("MCQ");
   const [difficulty, setDifficulty] = useState<Difficulty>("Easy");
@@ -40,13 +43,13 @@ export function AdaptiveQuiz() {
 
   const allChunks: SourceChunk[] = useMemo(
     () =>
-      Object.values(ws.chunks).map((c) => ({
+      Object.values(ws.chunks).filter(c => !activeDocId || c.docId === activeDocId).map((c) => ({
         text: c.text,
         docId: c.docId,
         chunkId: c.id,
         page: c.page,
       })),
-    [ws.chunks],
+    [ws.chunks, activeDocId],
   );
 
   const generate = useCallback(
@@ -58,12 +61,13 @@ export function AdaptiveQuiz() {
       setBusy(true);
       setError(null);
       try {
-        const qs = await generateQuiz(
+        const qs = useAI ? await generateQuiz(
           chunks ?? allChunks,
           overrideType ?? type,
           difficulty,
           { backend: state.active_backend, modelId: state.llm_model },
-        );
+        ) : sourceQuiz(chunks ?? allChunks, overrideType ?? type, difficulty);
+        if (!qs.length) throw new Error("Not enough readable text for this quiz type. Try FillIn or another document.");
         setQuestions(qs);
         setResults([]);
       } catch (e) {
@@ -72,12 +76,13 @@ export function AdaptiveQuiz() {
         setBusy(false);
       }
     },
-    [allChunks, type, difficulty, state],
+    [allChunks, type, difficulty, state, useAI],
   );
 
   const record = useCallback((q: QuizQuestion, correct: boolean) => {
     setResults((r) => [...r, { question: q, correct }]);
-  }, []);
+    onOutcome?.({ topic: q.topic, correct });
+  }, [onOutcome]);
 
   const weakTopics = useMemo(() => {
     const wrong = results.filter((r) => !r.correct).map((r) => r.question.topic);
@@ -154,6 +159,11 @@ export function AdaptiveQuiz() {
         )}
       </div>
 
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={useAI} disabled={busy} onChange={e => setUseAI(e.target.checked)} />
+        Use configured AI model
+      </label>
+      {!useAI && <p className="text-xs text-[var(--fg-muted)]">Practice questions use passages from the open document.</p>}
       {error && (
         <div className="rounded-md border border-[var(--danger)] bg-[var(--danger-soft)] p-2 text-xs text-[var(--danger-fg)]">
           {error}
@@ -185,6 +195,7 @@ function QuizItem({
   const [picked, setPicked] = useState<string | null>(null);
   const [fill, setFill] = useState("");
   const [matched, setMatched] = useState(false);
+  const [graded, setGraded] = useState(false);
 
   if (q.type === "MCQ") {
     return (
@@ -256,6 +267,7 @@ function QuizItem({
 
   if (q.type === "FillIn") {
     const submit = () => {
+      if (!fill.trim() || picked !== null) return;
       const ok =
         fill.trim().toLowerCase() === String(q.answer).trim().toLowerCase();
       setPicked(fill);
@@ -308,13 +320,17 @@ function QuizItem({
       </ul>
       <button
         className="btn-ghost mt-2 px-3 py-1 text-xs"
-        onClick={() => {
-          setMatched(true);
-          onAnswered(q, false);
-        }}
+        disabled={matched}
+        onClick={() => setMatched(true)}
       >
-        {matched ? "Answer shown" : "Reveal & mark as not correct"}
+        {matched ? "Answers shown" : "Reveal answers"}
       </button>
+      {matched && !graded && <div className="flex gap-2">
+        {[true, false].map(correct => <button key={String(correct)} className="btn-ghost px-2 py-1"
+          onClick={() => { setGraded(true); onAnswered(q, correct); }}>
+          {correct ? "I matched them" : "I missed at least one"}
+        </button>)}
+      </div>}
     </div>
   );
 }

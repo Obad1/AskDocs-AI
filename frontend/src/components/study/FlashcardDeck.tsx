@@ -1,3 +1,4 @@
+import { sourcePassages, studyPrompt } from "../../lib/llm/sourceStudy";
 import React, { useCallback, useMemo, useState } from "react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import type { CHUNKID, RATING } from "../../types/schema";
@@ -59,7 +60,12 @@ function CardFace({
 }
 
 export function FlashcardDeck() {
-  const { ws, getDueCards, reviewFlashcard } = useWorkspace();
+  const { ws, activeDocId, getDueCards, reviewFlashcard, registerStudyCards } = useWorkspace();
+  const available = Object.values(ws.chunks).filter(chunk => (!activeDocId || chunk.docId === activeDocId)
+    && !ws.flashcard.card_id.includes(chunk.id)
+    && sourcePassages([chunk]).some(passage => studyPrompt(passage.text)));
+  const generate = <button className="btn-primary px-3 py-2 text-sm" disabled={!available.length}
+    onClick={() => registerStudyCards(available.slice(0, 12).map(chunk => chunk.id))}>Generate cards</button>;
 
   const due = useMemo(() => getDueCards(), [getDueCards, ws.flashcard]);
 
@@ -73,7 +79,8 @@ export function FlashcardDeck() {
   if (ws.flashcard.card_id.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-[var(--border)] p-6 text-center text-sm text-[var(--fg-muted)]">
-        No flashcards registered yet. Ingest documents to create study cards.
+        <p className="mb-3">{available.length ? "Make recall cards from the open document." : "Open a document with readable text to make study cards."}</p>
+        {generate}
       </div>
     );
   }
@@ -81,7 +88,8 @@ export function FlashcardDeck() {
   if (due.length === 0) {
     return (
       <div className="surface-card p-6 text-center text-sm text-[var(--fg-muted)]">
-        🎉 All caught up — no cards due right now.
+        <p className="mb-3">No cards due right now.</p>
+        {available.length > 0 && generate}
       </div>
     );
   }
@@ -90,15 +98,18 @@ export function FlashcardDeck() {
     <div className="space-y-3">
       <div className="text-sm font-medium">
         Due cards: {due.length}
+        {available.length > 0 && <div className="mt-2">{generate}</div>}
       </div>
       {due.map((chunkId) => {
         const chunk = ws.chunks[chunkId];
         const text = chunk?.text ?? "(card content unavailable)";
+        const passage = chunk && sourcePassages([chunk]).find(p => studyPrompt(p.text));
+        const card = passage && studyPrompt(passage.text);
         return (
           <CardFace
             key={chunkId}
-            front={text.length > 280 ? text.slice(0, 280) + "…" : text}
-            back={text}
+            front={card?.prompt ?? "Recall the main idea in this passage."}
+            back={passage ? passage.text + (chunk?.page ? ` (Page ${chunk.page})` : "") : text}
             onRate={(r) => handleRate(chunkId, r)}
           />
         );

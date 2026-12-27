@@ -1,11 +1,10 @@
 import { chunkText } from "../../lib/parsing/chunker";
-import React, { useCallback, useRef, useState } from "react";
-import { useAudio } from "../../context/AudioContext";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useModelEngine } from "../../context/ModelEngineContext";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useUserProfile } from "../../context/UserProfileContext";
 import { answerQuery } from "../../lib/llm/engine";
-import { getTTSEngine } from "../../lib/audio/tts";
+import { sourceOverview } from "../../lib/llm/sourceStudy";
 import { personaInstruction } from "../../lib/personas";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { CitationDrawer } from "./CitationDrawer";
@@ -14,18 +13,16 @@ import DeckEditor from "./DeckEditor";
 import Drawer from "../layout/Drawer";
 import type { CONFIDENCE_LEVEL, RetrievedChunk } from "../../types/schema";
 
-type Intent = "chat" | "slides" | "audio";
+type Intent = "chat" | "slides";
 
 const INTENTS: { id: Intent; label: string }[] = [
   { id: "chat", label: "Chat with docs" },
   { id: "slides", label: "Generate slides" },
-  { id: "audio", label: "Convert to audio" },
 ];
 
 const PLACEHOLDERS: Record<Intent, string> = {
   chat: "Ask your documents…",
-  slides: "Topic for the slide deck…",
-  audio: "Text to speak aloud, or leave empty to read the first document…",
+  slides: "Optional title for your slides…",
 };
 
 interface Msg {
@@ -41,54 +38,16 @@ interface Msg {
 
 type Slide = [string, string[]];
 
-function downloadFile(url: string, name: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-function parseSlides(raw: string, fallbackTitle: string): Slide[] {
-  const slides: Slide[] = [];
-  let cur: Slide | null = null;
-  for (const line of raw.split("\n")) {
-    const t = line.trim();
-    if (/^SLIDE:/i.test(t)) {
-      cur = [t.replace(/^SLIDE:\s*/i, "").trim() || fallbackTitle, []];
-      slides.push(cur);
-    } else if (cur && /^[-•*]/.test(t)) {
-      cur[1].push(t.replace(/^[-•*]\s*/, "").trim());
-    }
-  }
-  if (!slides.length) {
-    const bullets = raw
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 5);
-    slides.push([
-      fallbackTitle,
-      bullets.length ? bullets : ["(no detail extracted)"],
-    ]);
-  }
-  slides.forEach((s) => {
-    if (!s[1].length) s[1] = ["(no detail extracted)"];
-  });
-  return slides;
-}
-
-export function ChatPane() {
+export function ChatPane({ slideRequest = 0 }: { slideRequest?: number }) {
   const { state } = useModelEngine();
-  const { ws } = useWorkspace();
+  const { ws, activeDocId } = useWorkspace();
   const { profile } = useUserProfile();
-  const audio = useAudio();
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [intent, setIntent] = useState<Intent>("chat");
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (slideRequest) setIntent("slides"); }, [slideRequest]);
   const [error, setError] = useState<string | null>(null);
   const [deckOpen, setDeckOpen] = useState(false);
   const [deckTitle, setDeckTitle] = useState("");
@@ -193,6 +152,7 @@ export function ChatPane() {
       try {
         let { text, result } = await answerQuery(query, {
           ...answerConfig,
+          activeDocId: activeDocId ?? undefined,
           modelId: ws.active_mode === "StrictDocumentOnly" && engine !== "configured"
             ? ("" as typeof state.llm_model) : state.llm_model,
           // Rebuild from page markers so documents imported before the overlap fix
@@ -241,162 +201,50 @@ export function ChatPane() {
         scrollEnd();
       }
     },
-    [answerConfig, reveal, scrollEnd, ws.documents],
+    [answerConfig, reveal, scrollEnd, ws.documents, activeDocId, engine, state.llm_model],
   );
 
-  const speak = useCallback(
-    async (raw: string) => {
-      const typed = raw.trim();
-      const source = typed || (Object.values(ws.documents)[0] ?? "");
-      if (!source) {
-        setError(
-          "Nothing to speak — type text, or add a document and leave the box empty to read it aloud.",
-        );
-        return;
-      }
-      cancelRef.current = false;
-      setError(null);
-      setMessages((m) => [
-        ...m,
-        {
-          id: `u-${Date.now()}`,
-          role: "user",
-          content: typed ? `Speak aloud: ${typed}` : "Read a document aloud",
-        },
-      ]);
-      setInput("");
-      setBusy(true);
-      try {
-        const sentences = source
-          .replace(/\s+/g, " ")
-          .trim()
-          .split(/(?<=[.!?])\s+/)
-          .filter(Boolean);
-        audio.setTranscript(sentences);
-        audio.setCurrentSentence(0);
-        audio.setIsPlaying(true);
-        const engine = getTTSEngine();
-        await engine.speak(source, {
-          voice: audio.voice || state.tts_model,
-          speed: audio.speed,
-          onSentence: (_s, i) => audio.setCurrentSentence(i),
-          onEnd: () => {
-            audio.setIsPlaying(false);
-            audio.setCurrentSentence(0);
-          },
-        });
-        setMessages((m) => [
-          ...m,
-          {
-            id: `a-${Date.now()}`,
-            role: "assistant",
-            content: `Played ${sentences.length} ${sentences.length === 1 ? "sentence" : "sentences"} aloud — follow along in the transcript strip below.`,
-          },
-        ]);
-      } catch (e) {
-        console.error("[ChatPane] TTS failed:", e);
-        audio.setIsPlaying(false);
-        setError("Playback failed — the local voice may not be ready yet.");
-      } finally {
-        setBusy(false);
-        scrollEnd();
-      }
-    },
-    [ws.documents, audio, state.tts_model, scrollEnd],
-  );
-
-  const makeSlides = useCallback(
-    async (raw: string) => {
-      const query = raw.trim();
-      if (!query) {
-        setError("Describe the topic for the slide deck first.");
-        return;
-      }
-      cancelRef.current = false;
-      setError(null);
-      setMessages((m) => [
-        ...m,
-        { id: `u-${Date.now()}`, role: "user", content: `Generate slides: ${query}` },
-      ]);
-      setInput("");
-      setBusy(true);
-      setDeckTitle(query);
-      setDeckSlides([]);
-      setDeckOpen(true);
-
-      const assistantId = `a-${Date.now()}`;
-      setMessages((m) => [
-        ...m,
-        { id: assistantId, role: "assistant", content: "" },
-      ]);
-      const slidesInstruction = [
-        persona,
-        "Format the response as slide deck content. Use one line starting with 'SLIDE: <short title>' per slide, followed by indented bullets starting with '-' for each point. Keep bullets short, specific, and free of markdown.",
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      try {
-        const { text } = await answerQuery(query, {
-          ...answerConfig,
-          personaInstruction: slidesInstruction,
-        });
-        await reveal(assistantId, text, (content) => {
-          setDeckSlides(parseSlides(content, query));
-        });
-        const final = parseSlides(text, query);
-        setDeckSlides(final);
-        setMessages((m) =>
-          m.map((msg) =>
-            msg.id === assistantId
-              ? {
-                  ...msg,
-                  content: `Drafted a ${final.length}-slide deck in the editor — tweak any slide, then export it as .pptx.`,
-                }
-              : msg,
-          ),
-        );
-      } catch (e) {
-        console.error("[ChatPane] slides failed:", e);
-        setMessages((m) =>
-          m.map((msg) =>
-            msg.id === assistantId
-              ? { ...msg, content: "Slide generation did not complete." }
-              : msg,
-          ),
-        );
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setBusy(false);
-        scrollEnd();
-      }
-    },
-    [answerConfig, reveal, scrollEnd],
-  );
+  const makeSlides = useCallback((raw: string) => {
+    const selected = (activeDocId && ws.documents[activeDocId]) || Object.values(ws.documents)[0] || "";
+    const passages = sourceOverview(chunkText(selected), 3);
+    if (!passages.length) {
+      setError("Open a document with readable text before creating slides.");
+      return;
+    }
+    const title = raw.trim() || "Document study notes";
+    setError(null);
+    setDeckTitle(title);
+    setDeckSlides(passages.map((passage, index) => [
+      index === 0 ? title : passage.page ? `Source page ${passage.page}` : `Study point ${index + 1}`,
+      [passage.text, ...(index === 0 && passage.page ? [`Source page ${passage.page}`] : [])],
+    ]));
+    setDeckOpen(true);
+  }, [activeDocId, ws.documents]);
 
   const exportDeck = useCallback(async () => {
     if (!deckSlides.length) return;
     try {
-      const res = await fetch("/api/v1/export/pptx", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slides: deckSlides }),
-      });
-      if (!res.ok)
-        throw new Error(`Slide export failed (${res.status}).`);
-      const blob = await res.blob();
-      downloadFile(URL.createObjectURL(blob), "askdocs-deck.pptx");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const { default: PptxGenJS } = await import("pptxgenjs");
+      const deck = new PptxGenJS();
+      deck.layout = "LAYOUT_WIDE";
+      deck.title = deckTitle;
+      for (const [title, bullets] of deckSlides) {
+        const slide = deck.addSlide();
+        slide.background = { color: "F4F7F3" };
+        slide.addText(title, { x: 0.7, y: 0.6, w: 11.8, h: 1.0, fontSize: 30, bold: true, color: "124E40", fit: "shrink" });
+        slide.addText(bullets.join("\n\n"), { x: 0.7, y: 1.9, w: 11.8, h: 4.8, fontSize: 23, color: "173E34", valign: "top", fit: "shrink" });
+      }
+      await deck.writeFile({ fileName: "askdocs-deck.pptx" });
+    } catch {
+      setError("Could not export the PowerPoint file. Reopen the deck and try again.");
     }
-  }, [deckSlides]);
+  }, [deckSlides, deckTitle]);
 
   const run = useCallback(() => {
     if (busy) return;
     if (intent === "slides") void makeSlides(input);
-    else if (intent === "audio") void speak(input);
     else void send(input);
-  }, [busy, intent, input, makeSlides, speak, send]);
+  }, [busy, intent, input, makeSlides, send]);
 
   const cancel = useCallback(() => {
     cancelRef.current = true;
@@ -475,9 +323,7 @@ export function ChatPane() {
               </button>
             ))}
           </div>
-          <div className="ml-auto">
-            <PersonaPicker />
-          </div>
+          {intent === "chat" && <div className="ml-auto"><PersonaPicker /></div>}
         </div>
         {intent==="chat" && ws.active_mode==="StrictDocumentOnly" && (
           <div className="mb-2 text-xs">
@@ -505,7 +351,7 @@ export function ChatPane() {
             className="btn-primary px-4 py-2 text-sm"
             onClick={busy ? cancel : run}
           >
-            {busy ? "Cancel" : "Run"}
+            {busy ? "Cancel" : intent === "slides" ? "Create slides" : "Run"}
           </button>
         </div>
       </div>

@@ -10,14 +10,15 @@ declare module "pptxgenjs" {
   class PptxGenJS {
     constructor(options?: Record<string, unknown>);
     defineLayout(layout: Record<string, unknown>): void;
-    layout(layoutName: string): void;
+    layout: string;
     author(name: string): void;
-    title(name: string): void;
+    title: string;
     addSlide(): Slide;
     write(options: { outputType: "blob" | "base64" | "arraybuffer" | "nodebuffer" }): Promise<Blob>;
     writeFile(options?: { fileName?: string }): Promise<string>;
   }
   interface Slide {
+    background: { color: string };
     addText(text: string | TextProps | TextProps[], options?: Record<string, unknown>): void;
     addImage(options: Record<string, unknown>): void;
     addNotes(notes: string): void;

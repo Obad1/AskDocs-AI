@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = name => stripTypeScriptTypes(readFileSync(new URL('../frontend/src/lib/llm/'+name+'.ts',import.meta.url),'utf8')).replace(/^import .*$/gm,'').replace(/^export /gm,'');
 let chunks = [], calls = 0;
 const ctx = { retrieve: async () => chunks, getLLMWorker: () => ({ generate: async () => { calls++; return 'generated' } }) };
-vm.runInNewContext(read('confidence')+'\n'+read('engine'),ctx);
+vm.runInNewContext(read('confidence')+'\n'+read('sourceStudy')+'\n'+read('engine'),ctx);
 const ask = () => ctx.answerQuery('deadline', {mode:'StrictDocumentOnly'});
 for(const sample of [[], [{score:0.1,text:'low'}], [{score:1,text:'  '}], [{score:NaN,text:'invalid'}]]){
   chunks = sample;
@@ -31,6 +31,23 @@ assert.equal(hit.result.chunks[0].page,3);
 assert.match(hit.text,/Tuesday/);
 assert.equal((await ctx.answerQuery('Who is the lecturer?',options)).result.chunks.length,0);
 console.log('Workspace tests passed');
+const otherDoc = {id:'y',docId:'other',text:'Databases store and query structured records.',page:7};
+const overview = await ctx.answerQuery('What is the document about?', {
+  ...options, activeDocId:'other', workspaceChunks:[...workspaceChunks,otherDoc],
+});
+assert.match(overview.text,/structured records/);
+assert.equal(overview.result.chunks[0].chunkId,'y');
+assert.equal(overview.result.chunks[0].page,7);
+const study = [{...otherDoc, text:'Databases store and query structured records. Indexes help locate records.'}];
+for (const type of ['MCQ','FillIn','TrueFalse','Matching']) {
+  const questions = ctx.sourceQuiz(study,type,'Easy');
+  assert.ok(questions.length > 0);
+  assert.equal(questions[0].type,type);
+  if (type === 'MCQ') assert.ok(questions[0].options.includes(questions[0].answer));
+}
+assert.match(ctx.studyPrompt(study[0].text).prompt,/___/);
+console.log('Overview citation, quiz formats, and card prompts passed.');
+
 const worker = stripTypeScriptTypes(readFileSync(new URL('../frontend/src/workers/indexing.worker.ts',import.meta.url),'utf8'));
 let modelStarts = 0;
 let modelStops = 0;
