@@ -430,8 +430,7 @@ button:disabled {
 .ad-start h1{font-size:clamp(41px,11vw,66px);margin:10px 0}
 .ad-start .ad-intro>p{font-size:15px}
 .ad-start header button{padding:9px 13px}.ad-start .ad-actions{margin:16px 0 10px}
-.ad-guide{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:13px;scrollbar-width:thin;padding:20px 0}
-.ad-guide article{flex:0 0 87%;scroll-snap-align:start}
+.ad-guide{gap:13px;padding:20px 0}
 .ad-work main:has([aria-label="Assistant pane"]){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .ad-work[data-panel=ask] [aria-label="Workspace primary pane"],.ad-work[data-panel=read] [aria-label="Assistant pane"],.ad-work nav[data-tour=tabs]{display:none}
 .ad-work [aria-label="Workspace primary pane"],.ad-work [aria-label="Assistant pane"]{flex:1 1 auto;min-height:0;height:100%}
