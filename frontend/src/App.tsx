@@ -231,8 +231,17 @@ const LEFT_TABS: { id: LeftTab; label: string }[] = [
 // ---------------------------------------------------------------------------
 // Main shell
 // ---------------------------------------------------------------------------
-import lagosPhoto from "./lagosPhoto";
 import { useIngest } from "./lib/parsing/ingestClient";
+
+const samplePages = [
+  "Registration closes on 15 March 2027. Bring your university ID to the workshop.",
+  "The database workshop takes place in Room B214. Bring a laptop for the group exercise.",
+];
+const sampleQuestions = [
+  "When does registration close?",
+  "Where is the database workshop?",
+  "What is the instructor email address?",
+];
 
 function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
   const ingest = useIngest();
@@ -241,6 +250,28 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
   const [over, setOver] = useState(false);
+  const [example, setExample] = useState<{
+    question: string; passages: { text: string; page?: number }[];
+  } | null>(null);
+  const [examplePage, setExamplePage] = useState<number | null>(null);
+  async function tryQuestion(question: string) {
+    setExamplePage(null);
+    try {
+      const { answerQuery } = await import("./lib/llm/engine");
+      const { result } = await answerQuery(question, {
+        mode: "StrictDocumentOnly",
+        backend: "Ollama_Local",
+        modelId: "",
+        workspaceChunks: samplePages.map((text, index) => ({
+          id: `sample-${index}`, docId: "workshop-sample", page: index + 1, text,
+        })),
+      });
+      setExample({ question, passages: result.chunks });
+    } catch {
+      setExample(null);
+      setError("The sample could not start. Open the workspace or try again.");
+    }
+  }
   async function read(file?: File) {
     if (!file || busy) return;
     if (!/\.(pdf|docx|pptx|epub|txt|md)$/i.test(file.name)) {
@@ -251,7 +282,7 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
     setError("");
     setProgress("Opening " + file.name);
     try {
-      await ingest(file, p => setProgress(p.message || p.stage));
+      await ingest(file, p => setProgress(p.message || p.stage), { sourceQuotesOnly: true });
       enter();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read this file. Try a different document.");
@@ -273,27 +304,48 @@ function Welcome({ enter, tour }: { enter: () => void; tour: () => void }) {
       </header>
       <main>
         <section className="ad-intro">
-          <div className="ad-label">YOUR PRIVATE STUDY SPACE</div>
-          <h1>Your notes,<br/><em>in conversation.</em></h1>
-          <p>Open a document, ask a question and jump straight to the passage that supports the answer.</p>
+          <h1>Ask your PDF.<br/><em>Check the page.</em></h1>
+          <p>Find a passage in your course notes and open the page it came from. Source Quotes starts in your browser without an account or an AI model download.</p>
           <input hidden ref={input} type="file" accept=".pdf,.docx,.pptx,.epub,.txt,.md" onChange={e=>{void read(e.target.files?.[0]);e.target.value=""}}/>
           <div className="ad-actions">
             <button disabled={busy} className="ad-add" onClick={()=>input.current?.click()}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></svg>
               {busy?"Reading…":over?"Drop your file":"Add a document"}
             </button>
-            <button disabled={busy} onClick={()=>void read(new File(["<<<PAGE 1>>>\nStudy group handout\nRegistration closes on 15 March 2027. Bring your university ID to the workshop.\n<<<PAGE 2>>>\nThe database workshop takes place in Room B214. Bring a laptop for the group exercise."],"Workshop sample.txt",{type:"text/plain"}))}>Try a sample</button>
+            <button disabled={busy} onClick={() => void read(new File(
+              [samplePages.map((page, index) => `<<<PAGE ${index + 1}>>>\n${page}`).join("\n")],
+              "Workshop sample.txt", { type: "text/plain" },
+            ))}>Open sample workspace</button>
             <button disabled={busy} onClick={tour}>Take a tour →</button>
           </div>
           <div role="status" className="ad-formats">{progress || "PDF · DOCX · PPTX · EPUB · TXT · MD"}</div>
-          <div className="ad-formats">Try asking “When does registration close?”</div>
-          <div className="ad-formats">Search starts with source quotes. Optional browser AI downloads about 100 MB. Scans may take longer. Clearing browser data removes your library. Open the workspace to restore a text backup.</div>
+          <p className="ad-note">Scanned PDFs may need extra processing. Clearing browser data removes locally stored documents.</p>
           {error && <div role="alert">{error}</div>}
         </section>
-        <figure>
-          <img src={lagosPhoto} alt="Two people reviewing a computer screen together in Lagos"/>
-          <figcaption>Lagos, Nigeria &nbsp; / &nbsp; Photo by Desola Lanre-Ologun</figcaption>
-        </figure>
+        <section className="ad-proof" aria-labelledby="askdocs-proof-title">
+          <p className="ad-proof-kicker">Workshop handout · 2 sample pages</p>
+          <h2 id="askdocs-proof-title">Try a source check</h2>
+          <div className="ad-proof-questions">
+            {sampleQuestions.map(question => (
+              <button key={question} aria-pressed={example?.question === question}
+                onClick={() => void tryQuestion(question)}>{question}</button>
+            ))}
+          </div>
+          <div className="ad-proof-answer" aria-live="polite">
+            {example ? example.passages.length ? (
+              <>
+                <blockquote>{example.passages[0].text}</blockquote>
+                {example.passages[0].page && <button className="ad-source-page"
+                  aria-expanded={examplePage !== null}
+                  onClick={() => setExamplePage(examplePage === null ? example.passages[0].page! : null)}>
+                  {examplePage === null ? "Open" : "Close"} page {example.passages[0].page}
+                </button>}
+                {examplePage !== null && <p className="ad-proof-page">{samplePages[examplePage - 1]}</p>}
+              </>
+            ) : <p>No supporting passage was found in this handout.</p>
+              : <p>Pick a question to see the passage AskDocs finds.</p>}
+          </div>
+        </section>
       </main>
       <section className="ad-guide" aria-label="Using AskDocs">
         <article><small>01</small><div><h2>Read on your device</h2><p>Your library is saved in this browser. No account needed.</p></div></article>

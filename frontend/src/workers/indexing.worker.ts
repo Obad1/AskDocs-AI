@@ -24,7 +24,6 @@ import { putDocument } from "../lib/storage/indexeddb";
 // Embedding worker (another agent owns embedding.worker.ts in public/workers).
 import EmbeddingWorker from "./embedding.worker.ts?worker";
 
-const embeddingWorker = new EmbeddingWorker();
 interface EmbeddingApi {
   embed(
     texts: string[],
@@ -32,7 +31,6 @@ interface EmbeddingApi {
     onProgress?: (p: EmbedProgress) => void,
   ): Promise<number[][]>;
 }
-const embeddingApi = Comlink.wrap<EmbeddingApi>(embeddingWorker);
 
 import type { EmbedProgress } from "./embedding.worker";
 
@@ -56,7 +54,7 @@ export interface IngestInput {
   file: File;
   docId: string;
   format?: FORMAT_TYPE;
-  modelId: string;
+  modelId?: string;
 }
 
 export interface IngestResult {
@@ -150,35 +148,37 @@ const api = {
     report("Chunking", 0);
     const chunks = chunkText(clean, { targetTokens: 500, overlapTokens: 50 });
 
-    report("Embedding", 0);
-    const texts = chunks.map((c) => c.text);
+    if (!chunks.length) {
+      throw new Error("No readable text found. Try a PDF with selectable text or a different document.");
+    }
+
     let vectors: number[][] = [];
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      vectors =
-      texts.length > 0
-        ? await Promise.race([embeddingApi.embed(
-            texts,
-            modelId,
-            Comlink.proxy((p: EmbedProgress) => {
-              if (
-                p.status === "progress" ||
-                p.status === "download" ||
-                p.status === "initiate"
-              ) {
-                const file = p.file ? ` (${p.file})` : "";
-                const pct = typeof p.percent === "number" ? ` — ${p.percent}%` : "";
-                report("Embedding", 0.5, `Downloading embedding model${file}${pct}`);
-              }
-            }),
-          ), new Promise<number[][]>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('Embedding timeout')), 30000);
-          })])
-        : [];
-    } catch {
-      report('Indexing', 0, 'Embedding unavailable. Indexing source text for document chat.');
-    } finally {
-      clearTimeout(timer);
+    if (modelId) {
+      report("Embedding", 0);
+      const embeddingWorker = new EmbeddingWorker();
+      const embeddingApi = Comlink.wrap<EmbeddingApi>(embeddingWorker);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        vectors = await Promise.race([
+          embeddingApi.embed(chunks.map(c => c.text), modelId, Comlink.proxy((p: EmbedProgress) => {
+            if (p.status === "progress" || p.status === "download" || p.status === "initiate") {
+              const file = p.file ? ` (${p.file})` : "";
+              const percent = p.total && typeof p.loaded === "number"
+                ? Math.max(0, Math.min(100, Math.round(p.loaded / p.total * 100)))
+                : undefined;
+              report("Embedding", 0.5, `Downloading embedding model${file}${percent === undefined ? "" : ` — ${percent}%`}`);
+            }
+          })),
+          new Promise<number[][]>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("Embedding timeout")), 30000);
+          }),
+        ]);
+      } catch {
+        report("Indexing", 0, "Embedding unavailable. Indexing source text for document chat.");
+      } finally {
+        clearTimeout(timer);
+        embeddingWorker.terminate();
+      }
     }
 
     report("Indexing", 0);

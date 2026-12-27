@@ -445,3 +445,14 @@ button:disabled {
 .ad-tools section button{padding:14px;background:var(--accent-soft);border-radius:14px;text-align:left}
 .ad-work [data-tour=audio]{max-height:65px}
 }
+
+.ad-start .ad-note{font-size:13px;line-height:1.5;margin-top:12px}
+.ad-proof{min-width:0;border:1px solid #bdd4c4;border-radius:24px;background:#fbfff6;color:#173e34;padding:clamp(18px,3vw,36px);box-shadow:0 16px 42px #112d2119}
+.ad-proof-kicker{font-size:13px;color:#386453;margin:0 0 8px}
+.ad-proof h2{font:normal clamp(27px,3vw,43px)/1.12 Georgia,serif;margin:0 0 19px}
+.ad-proof-questions{display:grid;gap:7px}
+.ad-start .ad-proof-questions button,.ad-start .ad-source-page{width:fit-content;max-width:100%;text-align:left;border:1px solid #abc4b4;border-radius:10px;padding:8px 12px;background:#f2f7ef;color:#164e42}
+.ad-start .ad-proof-questions button[aria-pressed=true]{background:#dcefdc;border-color:#537f62}
+.ad-proof-answer{margin-top:15px;padding:14px 0 0;border-top:1px solid #cbdacf;min-height:53px}
+.ad-proof-answer blockquote{font-size:17px;margin:0 0 10px}
+.ad-proof-page{margin:10px 0 0;padding:10px 12px;border-left:3px solid #537f62;background:#edf5e9}

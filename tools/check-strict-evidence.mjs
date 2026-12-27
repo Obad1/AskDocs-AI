@@ -32,15 +32,23 @@ assert.match(hit.text,/Tuesday/);
 assert.equal((await ctx.answerQuery('Who is the lecturer?',options)).result.chunks.length,0);
 console.log('Workspace tests passed');
 const worker = stripTypeScriptTypes(readFileSync(new URL('../frontend/src/workers/indexing.worker.ts',import.meta.url),'utf8'));
+let modelStarts = 0;
+let modelStops = 0;
 const offline = {
   TextEncoder,setTimeout,clearTimeout,
-  embeddingApi:{embed:async()=>{throw Error('offline')}},
+  EmbeddingWorker: class { constructor() { modelStarts++; } terminate() { modelStops++; } },
   cleanText:clean=>({clean}),chunkText:text=>[{text}],sha256Hex:async()=>'hash',
   putDocument:async(...args)=>offline.out=args,
-  Comlink:{proxy:f=>f,expose:api=>offline.api=api}
+  Comlink:{proxy:f=>f,expose:api=>offline.api=api,wrap:()=>({embed:async()=>{throw Error('offline')}})}
 };
 vm.runInNewContext(worker.slice(worker.indexOf('const TEXT_DENSITY_FLOOR')),offline);
 await offline.api.ingest({file:new File(['Deadline Tuesday'],'test.txt'),format:'TXT',docId:'1'});
 assert.equal(offline.out[1][0].text,'Deadline Tuesday');
 assert.equal(offline.out[2].length,0);
-console.log('Offline ingestion passed');
+assert.equal(modelStarts,0);
+await offline.api.ingest({file:new File(['Deadline Tuesday'],'test.txt'),format:'TXT',docId:'2',modelId:'optional-model'});
+assert.equal(modelStarts,1);
+assert.equal(modelStops,1);
+assert.equal(offline.out[1][0].text,'Deadline Tuesday');
+assert.equal(offline.out[2].length,0);
+console.log('Source-only ingestion skipped the model; optional offline indexing fell back and stopped its worker.');
