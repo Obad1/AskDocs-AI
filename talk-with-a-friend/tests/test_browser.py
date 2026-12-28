@@ -109,7 +109,10 @@ def test_review_button_and_clean_no_payment_state(chromium, live_app, tmp_path):
         page = context.new_page()
         page.goto(live_app, wait_until="networkidle")
         page.locator("#booking-form").wait_for(state="hidden")
-        assert page.locator("#advice-interest").is_visible()
+        assert page.locator(".advice-section").is_hidden()
+        assert page.locator("#advice-interest").is_hidden()
+        assert page.locator("#pay-session").is_disabled()
+        assert page.locator("#customer-booking").is_hidden()
         page.locator("#open-review-top").click()
         page.locator("#review-panel").wait_for(state="visible")
         page.locator("#review-rating").select_option("4")
@@ -125,6 +128,45 @@ def test_review_button_and_clean_no_payment_state(chromium, live_app, tmp_path):
         page.locator("#review-panel").wait_for(state="hidden")
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("has_session", [False, True])
+def test_booking_return_while_checkout_closed(chromium, live_app, has_session):
+    """Existing receipts must work independently of new booking availability."""
+    page = chromium.new_page(viewport={"width": 390, "height": 844})
+    reference = "ADVICE_" + "A" * 24
+    checks = []
+    try:
+        def verify(route):
+            checks.append(route.request.method)
+            route.fulfill(json={"paid": len(checks) != 2, "provider_confirmed": len(checks) > 1})
+
+        page.route("**/api/advice/bookings/*/verify", verify)
+        if has_session:
+            page.add_init_script(
+                f"sessionStorage.setItem('talk-friend-paid-{reference}', 'fixture')"
+            )
+        page.goto(f"{live_app}/?reference={reference}", wait_until="networkidle")
+        assert page.locator("#customer-booking").is_visible()
+        assert page.locator(".advice-section").is_hidden()
+        assert page.locator("#booking-form").is_hidden()
+        assert page.locator("#enter-advice-chat").is_hidden()
+        if has_session:
+            assert checks == ["POST"]
+            assert page.locator("#check-booking").is_visible()
+            assert "Waiting for the host" in page.locator("#customer-booking-status").inner_text()
+            with page.expect_response("**/api/advice/bookings/*/verify"):
+                page.locator("#check-booking").click()
+            page.get_by_text("Payment not confirmed", exact=False).wait_for()
+            assert page.locator("#enter-advice-chat").is_hidden()
+            page.locator("#check-booking").click()
+            page.locator("#enter-advice-chat").wait_for(state="visible", timeout=5000)
+        else:
+            assert checks == []
+            assert page.locator("#check-booking").is_hidden()
+            assert "original booking tab" in page.locator("#customer-booking-status").inner_text()
+    finally:
+        page.close()
 
 
 def test_desktop_first_impression(chromium, live_app, tmp_path):
