@@ -126,7 +126,33 @@ let snapshot = null, edited = false;
 function getDetails(){
   const message = customer.value.trim();
   const choice = byId('issue').value;
-  return {message, category: choice === 'auto' ? inferredIssue(message) : choice, item:byId('item').value.trim(), time:byId('time').value.trim(), policy:byId('policy').value.trim()};
+  return {message, order:byId('orderCode').value.trim().toUpperCase(), tone:byId('tone').value, category: choice === 'auto' ? inferredIssue(message) : choice, item:byId('item').value.trim(), time:byId('time').value.trim(), policy:byId('policy').value.trim()};
+}
+// A draft belongs to one set of order details. Going back must not relabel
+// an old reply with a new issue or promised time. Keep the old snapshot
+// intact so undoing an accidental change restores the merchant's edits.
+function matchesDraft(values=getDetails()){
+  return snapshot!==null && Object.keys(values).every(key=>values[key]===snapshot[key]);
+}
+function changedCase(values){
+  return snapshot!==null && (snapshot.order!==values.order || snapshot.message!==values.message);
+}
+function syncDetails(){
+  const values=getDetails(), stale=!matchesDraft(values);
+  byId('saveCase').disabled=stale;
+  byId('continueDraft').disabled=stale;
+  byId('alias').disabled=byId('due').disabled=changedCase(values);
+  byId('caseMsg').textContent='';
+  if(snapshot){
+    byId('inputNotice').textContent=stale
+      ? 'Details changed. Create a new draft or undo the changes to keep your edits.'
+      : 'Choose Keep my edits to return to your draft.';
+    clearReview();
+  }
+}
+for(const id of ['customer','orderCode','issue','tone','time','item','policy']){
+  byId(id).addEventListener('input',syncDetails);
+  byId(id).addEventListener('change',syncDetails);
 }
 function showStage(target, focus){
   for(const id of ['inputStage','draftStage','reviewStage']) byId(id).hidden = id !== target;
@@ -135,7 +161,7 @@ function showStage(target, focus){
   el.scrollIntoView({block:'nearest'});
 }
 function refreshButtons(){
-  const reviewed = !byId('reviewStage').hidden && byId('checkOrder').checked && byId('checkPromise').checked && reply.value.trim();
+  const reviewed = matchesDraft() && !byId('reviewStage').hidden && byId('checkOrder').checked && byId('checkPromise').checked && reply.value.trim();
   byId('copy').disabled = !reviewed;
   byId('wa').disabled = !reviewed;
 }
@@ -147,7 +173,16 @@ function clearReview(){
 function startDraft(keep){
   const values=getDetails();
   if(!values.message){byId('inputNotice').textContent='Paste or type the customer’s message first.';customer.focus();return;}
-  if(!keep && snapshot && edited && !window.confirm('Replace your edited reply with a new draft? Choose Cancel to keep your edits.')) return;
+  if(keep && !matchesDraft(values)){syncDetails();return;}
+  // Clear unsaved reminder fields only after confirmation. Saved cases are
+  // independent records and must never be deleted when starting a new order.
+  const changed=changedCase(values);
+  const resetReminder=changed && (byId('alias').value || byId('due').value);
+  if(!keep && (edited || resetReminder)){
+    const warning=resetReminder?'Replace the draft and clear the previous nickname and reminder time?':'Replace your edited reply with a new draft?';
+    if(!window.confirm(warning))return;
+  }
+  if(changed)byId('alias').value=byId('due').value='';
   snapshot=values;
   if(!keep){
     const action=issues[values.category][1];
@@ -159,7 +194,7 @@ function startDraft(keep){
     }
     edited=false;
   }
-  byId('saveCase').disabled=false;
+  syncDetails();
   byId('editNotice').textContent='';
   showStage('draftStage','reply');
   clearReview();
@@ -168,7 +203,7 @@ byId('draft').onclick=()=>startDraft(false);
 byId('continueDraft').onclick=()=>startDraft(true);
 function returnToDetails(){
   byId('continueDraft').hidden=!snapshot;
-  byId('inputNotice').textContent='Your draft is kept. Choose Keep my edits to continue with the updated details.';
+  syncDetails();
   showStage('inputStage','customer');
   clearReview();
 }
@@ -177,15 +212,16 @@ byId('draftNav').onclick=e=>{if(byId('inputStage').hidden){e.preventDefault();re
 reply.oninput=()=>{edited=true;byId('editNotice').textContent='';clearReview();};
 byId('goReview').onclick=()=>{
   if(!reply.value.trim()){byId('editNotice').textContent='Write a reply first.';reply.focus();return;}
-  const {category,item,time,policy}=snapshot;
-  byId('reviewSummary').textContent='Issue: '+issues[category][0]+(item?' · Order context: '+item:'')+(time?' · Follow-up: '+time:'')+(policy?' · Shop policy: '+policy:'');
+  if(!matchesDraft()){returnToDetails();return;}
+  const {category,item,time,policy,order}=snapshot;
+  byId('reviewSummary').textContent=(order?'Order: '+order+' · ':'')+'Issue: '+issues[category][0]+(item?' · Order context: '+item:'')+(time?' · Follow-up: '+time:'')+(policy?' · Shop policy: '+policy:'');
   byId('reviewReply').value=reply.value;
   showStage('reviewStage','reviewTitle');clearReview();
 };
 byId('backToDraft').onclick=()=>{showStage('draftStage','reply');clearReview();};
 for(const id of ['checkOrder','checkPromise']) byId(id).onchange=refreshButtons;
 byId('wa').onclick=()=>{
-  if(byId('wa').disabled||!reply.value.trim()) return;
+  if(!matchesDraft()||byId('wa').disabled||!reply.value.trim()) return;
   if(reply.value.trim().length>1500){notice.textContent='Use Copy reply for a longer message.';return;}
   const link=document.createElement('a');
   link.target='_blank';link.rel='noopener noreferrer';link.href='https://wa.me/?text='+encodeURIComponent(reply.value.trim());
@@ -193,7 +229,7 @@ byId('wa').onclick=()=>{
   notice.textContent='Choose the recipient and send in WhatsApp. If it did not open, use Copy reply.';
 };
 byId('copy').onclick=async()=>{
-  if(byId('copy').disabled||!reply.value.trim()) return;
+  if(!matchesDraft()||byId('copy').disabled||!reply.value.trim()) return;
   try{await navigator.clipboard.writeText(reply.value);notice.textContent='Copied. Paste into WhatsApp when ready.'}
   catch{byId('reviewReply').focus();byId('reviewReply').select();notice.textContent='Use your device’s Copy command to copy the selected reply.'}
 };
@@ -219,7 +255,7 @@ function switchShop(){
  for(const id of ['orderCode','alias','due','time','item','policy','customer','reply','reviewReply'])byId(id).value='';
  for(const id of ['reviewSummary','inputNotice','caseMsg','editNotice'])byId(id).textContent='';
  byId('issue').selectedIndex=byId('tone').selectedIndex=0;
- snapshot=null;edited=false;clearReview();byId('saveCase').disabled=byId('continueDraft').hidden=true;
+ snapshot=null;edited=false;syncDetails();clearReview();byId('saveCase').disabled=byId('continueDraft').hidden=true;
  showStage('inputStage','customer');displayCases();
 }
 shop.onchange=switchShop;
@@ -268,7 +304,7 @@ function displayCases(){
 byId('saveCase').onclick=()=>{
  const id=byId('orderCode').value.trim().toUpperCase();
  if(!snapshot||!/^[A-Z0-9-]{1,24}$/.test(id)){msg.textContent='Prepare a draft and enter an order code using letters, digits or hyphens.';return}
- if(JSON.stringify(getDetails())!==JSON.stringify(snapshot)){msg.textContent='Review the updated details first.';return}
+ if(!matchesDraft()){msg.textContent='Review the updated details first.';return}
  try{
  const rows=records();
  if(rows.some(x=>x.id===id)&&!confirm('Replace the saved follow-up for '+id+'?'))return;
